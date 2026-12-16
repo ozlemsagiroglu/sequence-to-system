@@ -1,19 +1,29 @@
 # Sequence to System
 
-A self-paced career roadmap for moving from bioinformatics into pipeline engineering, data analysis, data engineering, and AI agent building.
+**Open the site: https://ozlemsagiroglu.github.io/sequence-to-system/**
 
-## What's in here
+A free, self-paced course site for growing from bioinformatics into pipeline engineering, data analysis, data engineering and AI agent building. It runs in any browser; there is nothing to install and no account to create.
 
-A single static page (`index.html`) with 8 independent tracks — Core Programming, Software Engineering Practices, Bioinformatics Pipeline Engineering, Data Analysis, Machine Learning, Data Engineering, AI Agent Building, and Portfolio & Career Transition.
+## What's in it
 
-Each topic has three tiers — **Beginner / Intermediate / Advanced** — with its own short lesson, curated resources, a hands-on project, and a checklist. There's no required order: open any track, pick the tier that matches what you actually don't know yet, and skip the rest.
+24 topics in 8 tracks: core tools (terminal, Python, Git, environments), software practice (testing, CI/CD), pipelines and compute (Nextflow, containers, HPC), data analysis (pandas, SQL, visualisation, statistics), machine learning, data engineering (ETL, data modelling, cloud, AI-ready datasets), AI agents (LLM APIs, RAG, building agents, evaluation) and career (portfolio, job search).
+
+Every topic has three levels: **Beginner, Intermediate and Advanced**. Each level contains:
+
+- a written lesson with code examples, reference tables and common pitfalls
+- exercises with a hint and a full solution
+- a hands-on project for your portfolio
+- checked links to official docs, free courses and books
+- a checklist to track what you can do without help
 
 ## How to use it
 
-Just open the page — no install, no build step, no backend. Pick a track, open a topic, choose a tier, work through the lesson and project, and check items off as you go.
+1. Open the site and pick a **goal path** (pipeline engineer, data analyst, data engineer or AI agent builder), or browse all topics.
+2. Open a topic from the sidebar. Choose your level; if you are unsure, use "Not sure which level?" to see what each level assumes.
+3. Read, type the examples yourself, do the exercises, build the project, and tick the checklist.
 
-Progress is saved locally in your browser (`localStorage`), so it's private to your own device. Use **Download backup** / **Copy backup** to save a snapshot, and **Load backup** to restore it (e.g. on another device or after clearing browser data).
+Progress is saved in your own browser only. To move it to another device or keep a copy, use **Save & restore** in the top bar.
 
-## Access
+## Run it locally
 
-The page is served via GitHub Pages — open the Pages URL directly in any browser, no login needed. (Settings → Pages shows the exact link once it's enabled for this repo.)
+Clone the repository and open `index.html` in a browser. Lessons live in `content/`, one file per topic.

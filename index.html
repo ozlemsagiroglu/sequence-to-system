@@ -4,1643 +4,239 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sequence to System</title>
+<meta name="claude:search" content="A self-paced learning site with short lessons, exercises with hints and solutions, resources and checklists for moving from bioinformatics into pipeline engineering, data analysis, data engineering and AI agent building. A learner picks a goal path and a level per topic, then works through one topic at a time from a sidebar. It looks like a clean documentation site with a green accent. Also known as a course roadmap, curriculum or study tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-  :root{
-    --bg:#f6f7f6;
-    --surface:#ffffff;
-    --surface-2:#eef1ef;
-    --border:#d8dfdc;
-    --text:#131715;
-    --text-dim:#52605a;
-    --accent:#0f8f82;
-    --accent-ink:#ffffff;
-    --accent-2:#c46a1f;
-    --good:#1f8a4c;
-    --warn:#b4791a;
-    --font-sans:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
-    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#0e1412;
-      --surface:#161d1a;
-      --surface-2:#1d2622;
-      --border:#2b3833;
-      --text:#eaf1ee;
-      --text-dim:#9bb0a8;
-      --accent:#35c9b8;
-      --accent-ink:#06221e;
-      --accent-2:#e2954d;
-      --good:#4fcf85;
-      --warn:#e0b24f;
-    }
-  }
-  :root[data-theme="dark"]{
-    --bg:#0e1412;
-    --surface:#161d1a;
-    --surface-2:#1d2622;
-    --border:#2b3833;
-    --text:#eaf1ee;
-    --text-dim:#9bb0a8;
-    --accent:#35c9b8;
-    --accent-ink:#06221e;
-    --accent-2:#e2954d;
-    --good:#4fcf85;
-    --warn:#e0b24f;
-  }
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#07130d);
+  --side:light-dark(#f6faf8,#0a1a12);
+  --ink:light-dark(#0b0b10,#e6f2eb);
+  --dim:light-dark(#4b5560,#9fb6a8);
+  --line:light-dark(#e1e8e4,#1b3226);
+  --mist:light-dark(#eafaf2,#0e2419);
+  --acc:light-dark(#00a862,#2fd58a);
+  --acc-ink:light-dark(#ffffff,#03130b);
+  --acc-text:light-dark(#007a47,#5fe3a6);
+  --code:light-dark(#f3f6f4,#0c1d14);
+  --warn-bg:light-dark(#fff5e0,#2a1f0b);
+  --warn:light-dark(#7a4f00,#f0c36a);
+  --head:"Space Grotesk",Inter,system-ui,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);overflow-x:clip}
+a{color:var(--acc-text)}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:var(--head);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.6vw,44px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:700;margin-top:36px;margin-bottom:12px}
+h3{font-size:18px;font-weight:500;margin-top:24px;margin-bottom:8px}
+p{margin:0 0 12px}
+code{font-family:var(--mono);font-size:.88em;background:var(--code);border:1px solid var(--line);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{margin:0;overflow-x:auto;padding:14px 16px;font:13.5px/1.6 var(--mono)}
+pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:4px 0 16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--mist)}
 
-  body{background:var(--bg);color:var(--text);font-family:var(--font-sans);line-height:1.5;padding-inline:16px;}
-  *{box-sizing:border-box;}
-  a{color:var(--accent);}
-  .wrap{max-width:900px;margin:0 auto;padding-block:28px 60px;}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{font-family:var(--head);font-weight:700;font-size:18px;text-decoration:none;color:var(--ink);white-space:nowrap}
+.brand span{color:var(--acc-text)}
+.meter{flex:1;display:flex;align-items:center;gap:10px;max-width:360px;margin-left:auto;font-size:13px;color:var(--dim)}
+.meter .bar{flex:1}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:9px;transition:width .3s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;font-weight:500;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--acc)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.small{min-height:32px;padding:4px 10px;font-size:13px}
+#menu{display:none}
 
-  .hero{margin-bottom:22px;}
-  .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 8px;}
-  h1{font-size:clamp(28px,5vw,40px);margin:0 0 10px;text-wrap:balance;font-weight:700;}
-  .sub{color:var(--text-dim);max-width:64ch;margin:0 0 18px;}
+/* shell */
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:calc(100vh - 61px)}
+#side{position:sticky;top:61px;align-self:start;height:calc(100vh - 61px);overflow-y:auto;background:var(--side);border-right:1px solid var(--line);padding:16px 12px 40px}
+#main{padding:28px clamp(16px,4vw,48px) 80px}
+.wrap{max-width:780px;margin:0 auto}
 
-  .progress-shell{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
-  .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-  .progress-num{font-family:var(--font-mono);font-size:28px;font-variant-numeric:tabular-nums;min-width:4ch;}
-  .progress-label{color:var(--text-dim);font-size:13px;}
-  .bar-track{flex:1;min-width:140px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;}
-  .bar-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .25s ease;}
-  .segments{display:flex;gap:4px;flex-wrap:wrap;}
-  .seg{font-family:var(--font-mono);font-size:11px;padding:4px 8px;border-radius:7px;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);text-decoration:none;cursor:pointer;white-space:nowrap;}
+/* sidebar */
+.side-home{display:block;padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600}
+.side-home.on{background:var(--mist);color:var(--acc-text)}
+.field{display:block;margin:12px 4px 0;font-size:13px;color:var(--dim)}
+.field select,.field input{display:block;width:100%;margin-top:4px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.grp{margin-top:18px}
+.grp>b{display:block;padding:0 10px 6px;font-size:13px;color:var(--dim);font-weight:600}
+.tl{list-style:none;margin:0;padding:0}
+.tl a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14.5px}
+.tl a:hover{background:var(--mist)}
+.tl a.on{background:var(--acc);color:var(--acc-ink)}
+.tl a.on .st{color:var(--acc-ink)}
+.tl .nm{flex:1}
+.tl .st{font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tl .n{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:600;background:var(--line);flex:none}
+.tl .n.ok{background:var(--acc);color:var(--acc-ink)}
+.more summary{cursor:pointer;padding:6px 10px;font-size:13px;color:var(--dim)}
 
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
-  button.btn, label.btn{font-family:var(--font-mono);font-size:12px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;}
-  button.btn:hover, label.btn:hover{border-color:var(--accent);}
-  input[type=file]{display:none;}
+/* home */
+.band{background:var(--acc);color:var(--acc-ink);border-radius:18px;padding:clamp(22px,4vw,40px);margin-bottom:28px}
+.band h1{color:var(--acc-ink)}
+.band p{max-width:60ch;font-size:17px;margin:12px 0 0;opacity:.95}
+.paths{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.pcard{border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.pcard.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.pcard h3{margin:0}
+.pcard p{margin:0;color:var(--dim);font-size:14.5px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.steps li{font-size:12.5px;padding:3px 8px;border-radius:99px;background:var(--mist);color:var(--acc-text)}
+.pcard .btn{align-self:flex-start;margin-top:auto}
+.cont{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:28px}
+.cont div{flex:1}
+.cont small{display:block;color:var(--dim)}
+.rules{counter-reset:r;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.rules li{padding-left:34px;position:relative}
+.rules li::before{counter-increment:r;content:counter(r);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--mist);color:var(--acc-text);font-size:13px;font-weight:600;display:grid;place-items:center}
 
-  .note{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin:22px 0;}
-  .note.rules{border-left:3px solid var(--accent-2);}
-  .note.howto{border-left:3px solid var(--accent);}
-  .note h2{font-size:13px;margin:0 0 10px;font-family:var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--text-dim);}
-  .note ol, .note ul{margin:0;padding-left:20px;color:var(--text-dim);font-size:13.5px;}
-  .note li{margin-bottom:6px;}
-  .note li b{color:var(--text);}
+/* topic */
+.crumb{font-size:14px;color:var(--dim);margin-bottom:8px}
+.lede{font-size:17px;color:var(--dim);margin:12px 0 22px;max-width:62ch}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;border-radius:12px;background:var(--mist);margin-bottom:10px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:9px 8px;cursor:pointer;text-align:center;min-height:48px;line-height:1.25}
+.seg button b{display:block;font-size:15px;font-weight:600}
+.seg button small{display:block;font-size:12.5px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button[aria-pressed=true] b{color:var(--acc-text)}
+.seg button .ok{color:var(--acc-text)}
+.place{border:1px dashed var(--line);border-radius:12px;padding:4px 14px;margin-bottom:24px;font-size:14.5px}
+.place summary{cursor:pointer;padding:8px 0;color:var(--acc-text);font-weight:500}
+.place label{display:flex;gap:8px;align-items:flex-start;padding:3px 0}
+.place input{margin-top:5px;accent-color:var(--acc)}
+.place p{margin:10px 0 6px;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px;color:var(--dim);padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:8px}
+.meta .bar{width:140px}
+.goal{background:var(--mist);border-radius:12px;padding:14px 18px;margin:18px 0 8px}
+.goal b{display:block;margin-bottom:4px}
+.goal ul{margin:0;padding-left:20px}
+.lesson ul,.lesson ol{padding-left:22px;margin:0 0 12px}
+.lesson li{margin-bottom:4px}
+.note{background:var(--mist);border-radius:10px;padding:10px 14px;font-size:15px}
+.warn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:15px}
+.code{position:relative;background:var(--code);border:1px solid var(--line);border-radius:10px;margin:4px 0 16px}
+.code .copy{position:absolute;top:6px;right:6px;min-height:28px;padding:2px 9px;font-size:12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.code .lang{position:absolute;top:10px;left:16px;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.code pre{padding-top:38px}
+.ex{list-style:none;padding:0;margin:0;counter-reset:e;display:grid;gap:12px}
+.ex>li{border:1px solid var(--line);border-radius:12px;padding:14px 16px 8px}
+.ex>li>.q::before{counter-increment:e;content:"Exercise " counter(e);display:block;font-size:13px;font-weight:600;color:var(--acc-text);margin-bottom:4px}
+.ex details{border-top:1px solid var(--line);padding:6px 0}
+.ex summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--dim);padding:4px 0}
+.ex details[open] summary{color:var(--ink)}
+.ex details>div{padding-top:6px}
+.proj{border-left:4px solid var(--acc);padding:4px 0 4px 16px;font-size:16px}
+.res{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.res li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.res .k{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--mist);color:var(--acc-text);flex:none}
+.res a{font-weight:600}
+.res span{color:var(--dim);font-size:14.5px}
+.chk{list-style:none;padding:0;margin:0}
+.chk label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+.chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--acc);flex:none}
+.chk input:checked+span{color:var(--dim);text-decoration:line-through}
+.pn{display:flex;justify-content:space-between;gap:12px;margin-top:44px;padding-top:20px;border-top:1px solid var(--line)}
+.pn a{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:12px;max-width:48%}
+.pn a small{color:var(--dim)}
+.pn a:hover{border-color:var(--acc)}
+.pn .nx{margin-left:auto;text-align:right}
 
-  .track{margin-top:38px;scroll-margin-top:16px;}
-  .track-head{border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;}
-  .track-head h2{font-size:21px;margin:0 0 4px;}
-  .track-blurb{color:var(--text-dim);max-width:66ch;margin:0;font-size:14px;}
+/* dialog */
+.dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
+.dlg>div{background:var(--bg);border-radius:16px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;border:1px solid var(--line)}
+.dlg h2{margin-top:0}
+.dlg textarea{width:100%;height:150px;font:13px/1.5 var(--mono);padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--code)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+.msg{font-size:14px;color:var(--acc-text);min-height:20px}
+[hidden]{display:none!important}
 
-  .topicgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-  @media (max-width:680px){.topicgrid{grid-template-columns:1fr;}}
-
-  details.topic{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0;}
-  details.topic[open]{border-color:var(--accent);}
-  details.topic > summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;flex-direction:column;gap:8px;}
-  details.topic > summary::-webkit-details-marker{display:none;}
-  .topic-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
-  .topic-title{font-weight:600;font-size:15px;}
-  .topic-pct{font-family:var(--font-mono);font-size:12px;color:var(--text-dim);white-space:nowrap;font-variant-numeric:tabular-nums;}
-  .mini-bar{height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden;}
-  .mini-fill{height:100%;background:var(--accent);border-radius:99px;}
-
-  .topic-body{padding:0 16px 16px;border-top:1px solid var(--border);}
-  .tier-tabs{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap;}
-  .tier-tab{font-family:var(--font-mono);font-size:11.5px;padding:6px 10px;border-radius:7px;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:6px;}
-  .tier-tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;}
-  .tier-tab .dot{width:6px;height:6px;border-radius:50%;background:var(--good);opacity:0;}
-  .tier-tab[data-complete="true"] .dot{opacity:1;}
-
-  .tier-panel h4{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin:14px 0 6px;font-family:var(--font-mono);font-weight:500;}
-  .tier-panel p{margin:4px 0;font-size:13.5px;color:var(--text-dim);}
-  .lesson-content p{margin:4px 0 10px;font-size:13.5px;color:var(--text);}
-  .lesson-content code{font-family:var(--font-mono);background:var(--surface-2);padding:1px 5px;border-radius:4px;font-size:12.5px;}
-  .lesson-content pre{background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:6px 0 10px;}
-  .lesson-content pre code{background:none;padding:0;font-size:12px;line-height:1.5;}
-  .outcomes{margin:0;padding-left:18px;font-size:13.5px;}
-  .outcomes li{margin-bottom:3px;}
-  .resources{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
-  .resources li{font-size:13.5px;}
-  .resources a{font-weight:600;text-decoration:none;}
-  .resources a:hover{text-decoration:underline;}
-  .resources span{color:var(--text-dim);}
-  .project-box{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:13.5px;}
-  .checklist{list-style:none;margin:0;padding:0;}
-  .checklist li{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:4px 0;}
-  .checklist input{margin-top:3px;accent-color:var(--accent);}
-  .checklist label.done{color:var(--text-dim);text-decoration:line-through;}
-  .time-badge{font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);}
-
-  footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--border);color:var(--text-dim);font-size:12.5px;}
-
-  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
-  .modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;max-width:520px;width:100%;}
-  .modal h3{margin:0 0 10px;font-size:15px;}
-  .modal textarea{width:100%;height:160px;font-family:var(--font-mono);font-size:12px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical;}
-  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
-  [hidden]{display:none!important;}
+@media(max-width:900px){
+  #menu{display:inline-flex}
+  .shell{display:block}
+  #side{position:fixed;top:61px;left:0;bottom:0;width:min(320px,88vw);height:auto;z-index:30;transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 24px rgba(0,0,0,.2)}
+  #side.open{transform:none}
+  .meter span{display:none}
+}
+@media(max-width:600px){
+  .meter{max-width:120px}
+  .seg button small{display:none}
+  .pn{flex-direction:column}.pn a{max-width:none}
+  table{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 </head>
 <body>
-
-<div class="wrap">
-
-  <div class="hero">
-    <p class="eyebrow">Career growth pack · self-paced · non-linear</p>
-    <h1>Sequence to System</h1>
-    <p class="sub">A modular skill library for moving from bench bioinformatics into pipeline engineering, data analysis, data engineering, and AI agent building. No required order — pick a track that matches your goal, and pick the tier that matches what you actually don't know yet.</p>
-
-    <div class="progress-shell">
-      <div class="progress-row">
-        <span class="progress-num" id="overall-num">0%</span>
-        <div>
-          <div class="progress-label">Overall progress</div>
-          <div class="bar-track" style="margin-top:4px;"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
-        </div>
-      </div>
-      <div class="segments" id="track-chips"></div>
-      <div class="toolbar">
-        <button class="btn" id="btn-download">Download backup</button>
-        <button class="btn" id="btn-backup">Copy backup</button>
-        <label class="btn" for="import-file">Load backup</label>
-        <input type="file" id="import-file" accept="application/json">
-        <button class="btn" id="btn-reset">Reset progress</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="note howto">
-    <h2>How this works</h2>
-    <ul>
-      <li><b>Tracks are independent.</b> Jump to whichever matches your current goal — there's no "Track 1 before Track 2."</li>
-      <li><b>Every topic has three tiers: Beginner, Intermediate, Advanced.</b> Open a topic and pick the tab that matches what you actually don't know yet — if you already script in bash, skip straight to Advanced instead of redoing basics.</li>
-      <li><b>Your checklist and progress % are tracked per topic, for whichever tier you've selected.</b> Switch tabs any time; nothing is lost, and nothing forces you through a tier you don't need.</li>
-      <li><b>Quick suggestions by goal:</b> pipeline-focused → Bioinformatics Pipeline Engineering; analyst/data-science-leaning → Data Analysis + Machine Learning; AI-builder-leaning → AI Agent Building (solid Python first helps, but isn't a gate).</li>
-    </ul>
-  </div>
-
-  <div class="note rules">
-    <h2>AI-independence rules</h2>
-    <ol>
-      <li><b>Write the first draft yourself.</b> For every exercise, attempt it cold — no autocomplete, no chat assistant — before looking anything up.</li>
-      <li><b>Use AI only to review, after.</b> Once your own attempt runs (or fails), ask an assistant to critique or explain — never to generate the first version.</li>
-      <li><b>Prefer official docs and books over AI summaries</b> while you're still building the base skill.</li>
-      <li><b>Time-box the struggle.</b> 25–30 minutes stuck alone is useful; 2 hours stuck is a sign to read the docs, not to generate an answer.</li>
-      <li><b>Every project ships to GitHub</b>, even the small ones. A repo you can explain beats a tutorial you finished.</li>
-    </ol>
-  </div>
-
-  <div id="tracks"></div>
-
-  <footer>
-    Progress is stored only in this browser (localStorage) — it won't sync across devices. Use <b>Download backup</b> or <b>Copy backup</b> after a session, and <b>Load backup</b> to restore it later or on another device.
-  </footer>
+<header class="top">
+  <button class="btn small" id="menu" type="button" aria-controls="side" aria-expanded="false">Topics</button>
+  <a class="brand" href="#home">Sequence <span>to</span> System</a>
+  <div class="meter" title="Progress in your selected tiers"><span id="meter-t">0% done</span><div class="bar"><i id="meter-b" style="width:0%"></i></div></div>
+  <button class="btn small" id="open-backup" type="button">Save &amp; restore</button>
+</header>
+<div class="shell">
+  <nav id="side" aria-label="Topics"></nav>
+  <main id="main"><div class="wrap"><p>Loading lessons…</p></div></main>
 </div>
 
-<div class="modal-backdrop" id="modal" hidden>
-  <div class="modal">
-    <h3 id="modal-title">Backup</h3>
-    <textarea id="modal-text" readonly></textarea>
-    <div class="modal-actions">
-      <button class="btn" id="modal-copy">Copy to clipboard</button>
-      <button class="btn" id="modal-close">Close</button>
+<div class="dlg" id="backup" hidden role="dialog" aria-modal="true" aria-labelledby="bk-t">
+  <div>
+    <h2 id="bk-t">Save &amp; restore progress</h2>
+    <p>Progress lives only in this browser. Copy this text (or download it) and keep it somewhere safe; paste it back here on any device to restore.</p>
+    <textarea id="bk-text" aria-label="Progress backup"></textarea>
+    <div class="row">
+      <button class="btn main" id="bk-copy" type="button">Copy</button>
+      <button class="btn" id="bk-dl" type="button" hidden>Download file</button>
+      <button class="btn" id="bk-load" type="button">Restore from text above</button>
+      <label class="btn" for="bk-file">Restore from file</label>
+      <input type="file" id="bk-file" accept=".json,application/json" hidden>
+    </div>
+    <p class="msg" id="bk-msg" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn" id="bk-reset" type="button">Erase all progress</button>
+      <button class="btn" id="bk-reset2" type="button" hidden>Yes, erase it</button>
+      <button class="btn" id="bk-close" type="button" style="margin-left:auto">Close</button>
     </div>
   </div>
 </div>
 
-<script>
-/* Each topic has 1-3 tiers: beginner / intermediate / advanced.
-   Career items use a single "default" tier (tabs hidden). */
-const TRACKS = [
-  {
-    id:"core", title:"Core Programming & Environment",
-    blurb:"The base skills nothing else substitutes for. If you already know a topic, skip straight to its Advanced tab.",
-    topics:[
-      {
-        id:"terminal", title:"Terminal & Shell",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A terminal is a text window to your shell (<code>bash</code> on Linux, <code>zsh</code> on macOS) — you type a command, press Enter, the shell runs a program and prints its output. Every command follows roughly the same pattern: <code>command -options arguments</code>.</p>
-              <pre><code>pwd
-ls -la
-cd ../data && pwd</code></pre>
-              <p><code>pwd</code> prints exactly where you are, <code>ls -la</code> lists every file with permissions and size, <code>cd</code> moves you. Paths can be absolute (<code>/home/oslem/data</code>) or relative (<code>../data</code>) — relative paths resolve from your current directory, which is exactly why checking <code>pwd</code> first matters before anything destructive.</p>
-            </div>`,
-            why:"Every pipeline, HPC job, and remote server starts at a shell prompt.",
-            outcomes:["Navigate the filesystem and chain commands with pipes/redirection","Perform basic file operations (copy, move, permissions)"],
-            resources:[{name:"MIT — The Missing Semester", url:"https://missing.csail.mit.edu/", note:"shell basics lecture"}],
-            project:"Navigate and reorganize a folder of sample files using only the command line — no file manager.",
-            checklist:["Can chain 3+ commands with pipes from memory","Comfortable with permissions (chmod/chown) and basic file ops"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"2–3 wks",
-            lesson:`<div class="lesson-content">
-              <p>A pipe (<code>|</code>) sends one command's output straight into the next command's input, so you can chain small tools into a mini data-processing line without writing a script. Redirection sends output to a file instead of the screen: <code>&gt;</code> overwrites, <code>&gt;&gt;</code> appends.</p>
-              <pre><code>for f in *.fastq.gz; do
-  echo "Processing $f"
-  zcat "$f" | head -4
-done &gt; summary.log</code></pre>
-              <p>Each loop iteration binds <code>$f</code> to one matched filename; quoting it as <code>"$f"</code> protects you the moment a filename has a space in it. <code>grep</code> finds lines, <code>awk</code> splits each line into columns (<code>$1</code> first column, <code>$NF</code> last) — combining them is how most real log/text wrangling actually gets done.</p>
-            </div>`,
-            why:"Scripting turns repeated manual steps into something you run once and trust.",
-            outcomes:["Write a bash script with variables, loops, conditionals","Use grep/sed/awk to transform text and logs","Work remotely over ssh/tmux"],
-            resources:[
-              {name:"The Linux Command Line (free book)", url:"https://linuxcommand.org/tlcl.php", note:"scripting chapters"},
-              {name:"explainshell.com", url:"https://explainshell.com/", note:"decode commands yourself"}
-            ],
-            project:"Write a bash script that scans a folder of FASTQ/CSV files, renames them by sample ID, and logs a summary table using grep/sed/awk/loops.",
-            checklist:["Wrote a script with a for-loop and a conditional","Used grep+awk together to extract a column of interest","Completed the renaming project end-to-end solo"]
-          },
-          { key:"advanced", label:"Advanced", time:"2 wks",
-            lesson:`<div class="lesson-content">
-              <p><code>set -euo pipefail</code> at the top of a script turns silent failures into loud ones: <code>-e</code> exits on any unhandled error, <code>-u</code> errors on an undefined variable instead of silently treating it as empty, <code>-o pipefail</code> fails a pipeline if any stage fails, not just the last one. <code>trap</code> runs cleanup code even if the script dies partway through.</p>
-              <pre><code>#!/usr/bin/env bash
-set -euo pipefail
-trap 'echo "failed at line $LINENO"' ERR
-
-find . -name "*.fastq.gz" | xargs -P 4 -I{} process_sample.sh {}</code></pre>
-              <p><code>xargs -P 4</code> runs up to 4 invocations of <code>process_sample.sh</code> in parallel — a one-line way to use multiple cores without writing any threading code yourself.</p>
-            </div>`,
-            why:"Production scripts fail safely and tell you why — tutorials rarely teach that part.",
-            outcomes:["Write defensive scripts (set -euo pipefail, trap, logging)","Parallelize work with xargs -P or GNU parallel","Lint scripts automatically instead of eyeballing them"],
-            resources:[
-              {name:"ShellCheck", url:"https://www.shellcheck.net/", note:"lint your scripts"},
-              {name:"GNU Parallel docs", url:"https://www.gnu.org/software/parallel/", note:"parallel job execution"}
-            ],
-            project:"Build a bash utility with proper error handling, argument parsing (getopts), and logging that processes any number of samples in parallel.",
-            checklist:["Script fails loudly and safely on bad input, not silently","Processes multiple samples in parallel, not one at a time","Passes ShellCheck with no unaddressed warnings"]
-          }
-        ]
-      },
-      {
-        id:"python", title:"Python Programming",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–4 wks",
-            lesson:`<div class="lesson-content">
-              <p>Python reads top to bottom. Variables don't need a declared type — <code>x = 5</code> makes <code>x</code> an integer, <code>x = "5"</code> makes it a string. The data structures you'll use constantly are the list (<code>[1, 2, 3]</code>, ordered, mutable) and the dict (<code>{"id": "S01", "count": 42}</code>, key→value lookup).</p>
-              <pre><code>def gc_content(seq):
-    seq = seq.upper()
-    gc = seq.count("G") + seq.count("C")
-    return gc / len(seq) if seq else 0.0</code></pre>
-              <p>A function groups logic you'll reuse. Reading files uses a context manager so the file always closes, even if something goes wrong inside the block:</p>
-              <pre><code>with open("sample.fasta") as f:
-    lines = f.readlines()</code></pre>
-            </div>`,
-            why:"Python is the shared language across pipelines, data analysis, and agent code.",
-            outcomes:["Core syntax: data structures, functions, control flow","Comfortable with file I/O and basic error handling"],
-            resources:[
-              {name:"Automate the Boring Stuff", url:"https://automatetheboringstuff.com/", note:"practical, free"},
-              {name:"Official Python Tutorial", url:"https://docs.python.org/3/tutorial/", note:"canonical reference"}
-            ],
-            project:"Write a script that reads a CSV/FASTA file and prints basic summary statistics, no libraries beyond the standard library.",
-            checklist:["Comfortable with try/except and file handling","Wrote a script from a blank file without copying a template"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"3–4 wks",
-            lesson:`<div class="lesson-content">
-              <p><code>argparse</code> turns a script into a real command-line tool with flags instead of hardcoded values:</p>
-              <pre><code>import argparse
-parser = argparse.ArgumentParser()
-parser.add_argument("fasta", help="input FASTA file")
-parser.add_argument("--sort", action="store_true")
-args = parser.parse_args()</code></pre>
-              <p>Biopython's <code>SeqIO.parse</code> hides FASTA/FASTQ format parsing so you work with Python objects instead of raw text:</p>
-              <pre><code>from Bio import SeqIO
-for record in SeqIO.parse(args.fasta, "fasta"):
-    print(record.id, len(record.seq))</code></pre>
-              <p>A virtual environment (<code>python -m venv .venv</code> or <code>conda create -n project python=3.11</code>) keeps this project's package versions from colliding with any other project's.</p>
-            </div>`,
-            why:"This is where Python stops being toy exercises and starts being a real tool you reach for.",
-            outcomes:["Build a real CLI tool with argparse","Parse domain file formats (FASTA/FASTQ/VCF) with Biopython","Manage dependencies with venv/conda properly"],
-            resources:[
-              {name:"Exercism — Python track", url:"https://exercism.org/tracks/python", note:"solo practice, not AI"},
-              {name:"Biopython Tutorial", url:"https://biopython.org/docs/latest/Tutorial/", note:"official"},
-              {name:"Rosalind.info", url:"https://rosalind.info/problems/list-view/", note:"bioinformatics coding problems"}
-            ],
-            project:"Build a CLI tool (argparse) that reads a FASTA file and reports length + GC% per sequence, and solve 10 Rosalind problems unaided.",
-            checklist:["Solved 10+ Exercism or Rosalind problems without AI help","Built the CLI tool and it runs on real test data","Can explain every line of your own script out loud"]
-          },
-          { key:"advanced", label:"Advanced", time:"3–4 wks",
-            lesson:`<div class="lesson-content">
-              <p>A class makes sense when data and behavior belong together and you'll create more than one instance — not as a default for every script. Packaging turns a script into something installable:</p>
-              <pre><code># pyproject.toml
-[project.scripts]
-gc-report = "gc_tool.cli:main"</code></pre>
-              <p><code>pip install -e .</code> installs it in editable mode so changes show up immediately. Type hints like <code>def gc_content(seq: str) -&gt; float:</code> let <code>mypy</code> catch real bugs before runtime — a function that's supposed to return a float but sometimes returns <code>None</code> gets flagged instead of failing silently three calls later.</p>
-            </div>`,
-            why:"This is the difference between \"writes scripts\" and \"writes software\" on a resume.",
-            outcomes:["Structure code with classes where it actually helps, not by default","Package a tool as an installable CLI with an entry point","Profile and fix a real performance bottleneck"],
-            resources:[
-              {name:"Python Packaging User Guide", url:"https://packaging.python.org/", note:"official"},
-              {name:"Real Python — Profiling", url:"https://realpython.com/python-profiling/", note:"find real bottlenecks"}
-            ],
-            project:"Turn one of your scripts into an installable, typed Python package with a CLI entry point, published on GitHub.",
-            checklist:["Package installs via pip from your own repo","Added type hints and checked them with mypy","Profiled and measurably sped up one real bottleneck"]
-          }
-        ]
-      },
-      {
-        id:"git", title:"Git & Version Control",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p><code>git init</code> turns a folder into a repository. <code>git add file.py</code> stages a change; <code>git commit -m "message"</code> saves that staged snapshot permanently into history. <code>git status</code> tells you what's staged, what's changed, and what Git doesn't know about yet — run it constantly, it's free.</p>
-              <pre><code>git init
-git add analysis.py README.md
-git commit -m "Add GC-content script"
-git log --oneline</code></pre>
-            </div>`,
-            why:"It's the first thing a hiring manager checks, and the easiest habit to build early.",
-            outcomes:["Local workflow: init, add, commit, status, log","Basic branching"],
-            resources:[{name:"GitHub Skills — Introduction to GitHub", url:"https://skills.github.com/", note:"interactive"}],
-            project:"Put one existing script in a repo with a real README explaining what it does and why.",
-            checklist:["Comfortable with commit/status/log from the terminal","Published one repo with a working README"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A branch is just a movable pointer to a commit — <code>git checkout -b feature-x</code> creates and switches to a new one, so you can experiment without touching <code>main</code>.</p>
-              <pre><code>git checkout -b add-qc-step
-# ...edit files, commit...
-git checkout main
-git merge add-qc-step</code></pre>
-              <p>A merge conflict happens when Git can't automatically combine two changes to the same lines; it marks the file with conflict markers and waits for you to pick the right content and <code>git add</code> the resolved file.</p>
-            </div>`,
-            why:"Branching and PRs are how real collaborative work actually happens.",
-            outcomes:["Branch, merge, and resolve conflicts confidently","Open and review a pull request"],
-            resources:[{name:"Pro Git (free book) — branching chapters", url:"https://git-scm.com/book/en/v2", note:"official"}],
-            project:"Do a feature-branch + pull-request workflow on a real repo, including one deliberate merge conflict you resolve yourself.",
-            checklist:["Resolved a merge conflict without panicking","Opened and merged a pull request with a clear description"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p><code>git rebase -i HEAD~3</code> opens your last 3 commits for editing — squash messy "wip" commits into one clean one before anyone else sees them. <code>git bisect</code> binary-searches history for the commit that introduced a bug: mark one commit good, one bad, and Git checks out commits in between for you to test.</p>
-              <pre><code>git bisect start
-git bisect bad HEAD
-git bisect good v1.0
-# Git checks out a midpoint; you test, then:
-git bisect good   # or: git bisect bad</code></pre>
-            </div>`,
-            why:"Clean history and releases are what separate a hobby repo from a maintained project.",
-            outcomes:["Use interactive rebase to clean up history","Use git bisect to find a regression","Tag releases and write a changelog"],
-            resources:[{name:"Pro Git — rebasing & advanced chapters", url:"https://git-scm.com/book/en/v2", note:"official"}],
-            project:"Clean up a messy commit history with interactive rebase, then tag a release and write a CHANGELOG entry.",
-            checklist:["Used interactive rebase to produce a clean history","Used git bisect to locate a bug at least once","Tagged a release with a changelog entry"]
-          }
-        ]
-      },
-      {
-        id:"env", title:"Dev Environment & Tooling",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>Conda/mamba solve a real problem: different projects often need different, conflicting versions of the same package. An environment is an isolated set of installed packages:</p>
-              <pre><code>mamba create -n bioinf python=3.11 biopython pandas samtools
-mamba activate bioinf</code></pre>
-              <p>VS Code's Python extension auto-detects this environment once you select it with <code>Python: Select Interpreter</code> from the command palette (Ctrl/Cmd+Shift+P).</p>
-            </div>`,
-            why:"A messy setup is the #1 reason self-paced learning stalls before it starts.",
-            outcomes:["Install and configure a real code editor (VS Code)","Set up conda/mamba for environment management"],
-            resources:[
-              {name:"VS Code docs", url:"https://code.visualstudio.com/docs", note:"editor setup"},
-              {name:"Miniforge (conda/mamba)", url:"https://github.com/conda-forge/miniforge", note:"environment manager"}
-            ],
-            project:"Set up a clean conda environment for bioinformatics work and a working VS Code workspace.",
-            checklist:["Created a working conda/mamba environment from scratch","Installed at least 2 useful VS Code extensions"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>Remote-SSH lets VS Code run entirely on a remote machine while you see a normal local window — the editor, terminal, and file browser are all talking to the server, not your laptop.</p>
-              <pre><code>ssh user@cluster.university.edu   # verify access first, then connect via VS Code's Remote-SSH extension</code></pre>
-              <p>Once connected, extensions you need (like Python) install on the remote side automatically, and the files you see are the remote filesystem, not a synced copy.</p>
-            </div>`,
-            why:"Most real bioinformatics work happens on a server, not your laptop — your editor should reach there too.",
-            outcomes:["Connect VS Code to a remote server/cluster over SSH","Manage multiple project-specific environments cleanly"],
-            resources:[{name:"VS Code Remote Development", url:"https://code.visualstudio.com/docs/remote/remote-overview", note:"official"}],
-            project:"Connect VS Code to a remote server or cluster via Remote-SSH and do real work there directly.",
-            checklist:["Connected VS Code to a remote machine over SSH","Can explain what's in your shell profile and why it's there"]
-          },
-          { key:"advanced", label:"Advanced", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A dotfiles repo is just your config files (<code>.bashrc</code>, <code>.gitconfig</code>, VS Code's <code>settings.json</code>) tracked in Git, usually symlinked into place by a small setup script so a brand-new machine looks like yours in one command:</p>
-              <pre><code>git clone https://github.com/you/dotfiles ~/dotfiles
-~/dotfiles/install.sh   # symlinks .bashrc, .gitconfig, etc. into $HOME</code></pre>
-            </div>`,
-            why:"A setup you have to rebuild from memory on every new machine is a setup you'll eventually get wrong.",
-            outcomes:["Maintain a personal dotfiles repo","Automate environment bootstrap with a script"],
-            resources:[{name:"\"dotfiles\" topic on GitHub", url:"https://github.com/topics/dotfiles", note:"real-world examples"}],
-            project:"Publish your own dotfiles repo (shell config, aliases, editor settings) with a one-command setup script.",
-            checklist:["Published a dotfiles repo with a working setup script","Tested the setup script on a clean environment or container"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"softeng", title:"Software Engineering Practices",
-    blurb:"The habits that separate a script that worked once from code you can trust and hand to someone else.",
-    topics:[
-      {
-        id:"testing", title:"Testing & Code Quality",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A test is a function that calls your code and asserts the result is what you expect. pytest finds any function starting with <code>test_</code> automatically — no registration needed:</p>
-              <pre><code>def test_gc_content():
-    assert gc_content("GGCC") == 1.0
-    assert gc_content("") == 0.0</code></pre>
-              <p>Run it with <code>pytest</code>. A red failure tells you exactly which assertion broke and what the actual value was — that's the whole point.</p>
-            </div>`,
-            why:"Untested code is just a guess that happened to work on your last run.",
-            outcomes:["Understand what a unit test checks and why","Write a first test with pytest"],
-            resources:[{name:"pytest — Getting Started", url:"https://docs.pytest.org/en/stable/getting-started.html", note:"official"}],
-            project:"Write 3 tests for a simple function you already have, including one edge case.",
-            checklist:["Wrote and ran a passing pytest test","Wrote a test that correctly fails on bad input"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p><code>@pytest.mark.parametrize</code> runs the same test body against many input/output pairs instead of copy-pasting the test:</p>
-              <pre><code>import pytest
-
-@pytest.mark.parametrize("seq,expected", [("GGCC",1.0), ("AATT",0.0), ("",0.0)])
-def test_gc_content(seq, expected):
-    assert gc_content(seq) == expected</code></pre>
-              <p>A fixture provides setup data to multiple tests without repeating it. <code>ruff format</code> and <code>ruff check</code> (or <code>black</code>+<code>flake8</code>) catch style issues and real bugs — like an unused import — before a reviewer has to.</p>
-            </div>`,
-            why:"Fixtures and mocking are what make testing realistic code actually practical.",
-            outcomes:["Use fixtures and parametrize to avoid repetitive tests","Use a linter/formatter (ruff/black) as part of your normal workflow"],
-            resources:[{name:"Real Python — Testing", url:"https://realpython.com/python-testing/", note:"practical guide"}],
-            project:"Add a real test suite (5+ tests including edge cases) to an earlier script, plus a linter/formatter config.",
-            checklist:["Used fixtures or parametrize to reduce duplication","Found a real bug through a test you wrote, not by accident"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Hypothesis generates test inputs for you based on a strategy, instead of you hand-picking examples — it's good at finding the edge case you didn't think of:</p>
-              <pre><code>from hypothesis import given, strategies as st
-
-@given(st.text(alphabet="ACGT"))
-def test_gc_content_is_between_0_and_1(seq):
-    assert 0.0 &lt;= gc_content(seq) &lt;= 1.0</code></pre>
-              <p><code>pytest --cov=your_package</code> reports which lines never ran during tests — treat a coverage number as a map of blind spots, not a score to chase.</p>
-            </div>`,
-            why:"Coverage and property-based tests catch the edge cases you didn't think to write by hand.",
-            outcomes:["Track test coverage meaningfully, not just as a vanity number","Write a property-based test with Hypothesis"],
-            resources:[{name:"Hypothesis docs", url:"https://hypothesis.readthedocs.io/", note:"property-based testing"}],
-            project:"Add a property-based test to a data-processing function and report your coverage honestly.",
-            checklist:["Added at least one Hypothesis property-based test","Measured coverage and explained what's still untested, and why"]
-          }
-        ]
-      },
-      {
-        id:"cicd", title:"CI/CD & Automation",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>GitHub Actions runs commands automatically when something happens in your repo — most commonly, on every push. A workflow file in <code>.github/workflows/test.yml</code> defines the steps:</p>
-              <pre><code>name: tests
-on: [push]
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
-      - run: pip install -r requirements.txt && pytest</code></pre>
-            </div>`,
-            why:"Automation that checks your code on every push catches mistakes before a collaborator does.",
-            outcomes:["Understand what \"passing CI\" actually verifies","Enable a basic GitHub Actions workflow"],
-            resources:[{name:"GitHub Actions — Quickstart", url:"https://docs.github.com/en/actions/quickstart", note:"official"}],
-            project:"Get a green check on one repo by running your test suite automatically on push.",
-            checklist:["CI runs automatically on push, no manual trigger","Deliberately broke a test once to confirm CI catches it"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A matrix build runs the same job multiple times with different inputs — here, across Python versions — so you catch version-specific breakage before a user does:</p>
-              <pre><code>strategy:
-  matrix:
-    python-version: ["3.10", "3.11", "3.12"]
-steps:
-  - uses: actions/setup-python@v5
-    with: {python-version: "\${{ matrix.python-version }}"}</code></pre>
-              <p>Caching (<code>actions/cache</code>) avoids reinstalling the same dependencies on every run, which is most of the wasted time in a naive workflow.</p>
-            </div>`,
-            why:"Real projects test against more than one environment and catch style issues the same way.",
-            outcomes:["Run a matrix build across Python versions/OS","Cache dependencies and run linters in CI too"],
-            resources:[{name:"GitHub Actions — workflow syntax", url:"https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions", note:"official"}],
-            project:"Add a matrix build and a lint step to your existing CI workflow.",
-            checklist:["Matrix build runs across at least 2 configurations","Linting runs in CI, not just locally"]
-          },
-          { key:"advanced", label:"Advanced", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A workflow can run only on specific events — e.g. deploy only when a tag is pushed, not on every commit:</p>
-              <pre><code>on:
-  push:
-    tags: ["v*"]
-jobs:
-  deploy:
-    steps:
-      - run: ./deploy.sh</code></pre>
-              <p>Combine this with semantic versioning tags (<code>git tag v1.2.0</code>) and you get a release pipeline that only ships when you deliberately tag one.</p>
-            </div>`,
-            why:"Automating the boring part of shipping is what makes shipping often, not scary.",
-            outcomes:["Automate versioned releases","Deploy something automatically on merge to main"],
-            resources:[{name:"GitHub Actions — deployment guides", url:"https://docs.github.com/en/actions/deployment", note:"official"}],
-            project:"Set up a workflow that automatically deploys an app or docs site when you push to main.",
-            checklist:["A merge to main triggers an automatic deploy","Can explain the full pipeline from push to live"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"pipelines", title:"Bioinformatics Pipeline Engineering",
-    blurb:"Turn one-off analysis scripts into reproducible, shareable pipelines — the core bioinformatics-engineering skill.",
-    topics:[
-      {
-        id:"nextflow", title:"Workflow Engineering (Nextflow)",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Nextflow describes a pipeline as data flowing through processes, not as a sequence of shell commands you run by hand. Every nf-core pipeline ships with a tiny built-in test dataset specifically so you can try it risk-free:</p>
-              <pre><code>nextflow run nf-core/rnaseq -profile test,docker --outdir results</code></pre>
-              <p>That one command downloads the pipeline, pulls the containers it needs, and runs the full workflow end-to-end on sample data.</p>
-            </div>`,
-            why:"Before writing pipelines, see what a good one looks like and does for you.",
-            outcomes:["Understand what a workflow manager solves vs. manual scripts","Run an existing nf-core pipeline end-to-end on test data"],
-            resources:[{name:"nf-core training", url:"https://training.nextflow.io/", note:"official starting point"}],
-            project:"Run one existing nf-core pipeline end-to-end on its provided test data.",
-            checklist:["Ran a real nf-core pipeline successfully on test data","Can explain what channels and processes do, conceptually"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"3–4 wks",
-            lesson:`<div class="lesson-content">
-              <p>A <code>process</code> block declares its inputs, its outputs, and the script that connects them — Nextflow figures out execution order from how processes' inputs and outputs connect, not from the order you wrote them in the file:</p>
-              <pre><code>process TRIM {
-    input:  path reads
-    output: path "trimmed_*.fastq.gz"
-    script: "fastp -i $reads -o trimmed_\${reads}"
-}
-workflow {
-    TRIM(Channel.fromPath("*.fastq.gz"))
-}</code></pre>
-              <p>A channel is the pipe connecting one process's output to another's input — <code>Channel.fromPath(...)</code> creates one from files on disk.</p>
-            </div>`,
-            why:"Writing your own DSL2 processes is the actual engineering skill behind the resume line.",
-            outcomes:["Write channels, processes, and modules in DSL2","Parameterize and configure runs with nextflow.config"],
-            resources:[{name:"nf-core training — DSL2 modules", url:"https://training.nextflow.io/", note:"official"}],
-            project:"Convert one of your existing manual analysis steps into a 3-process Nextflow pipeline with its own config.",
-            checklist:["Wrote a process with explicit input/output channels","Chained 3+ processes into one working pipeline"]
-          },
-          { key:"advanced", label:"Advanced", time:"3–4 wks",
-            lesson:`<div class="lesson-content">
-              <p>nf-core structures a pipeline as a <code>main.nf</code> workflow that calls reusable modules — each module is one process, in its own file, often borrowed verbatim from the nf-core modules library instead of hand-written. nf-test lets you assert a process produces the right output on known input:</p>
-              <pre><code>nextflow_process {
-    name "Test TRIM"
-    script "modules/trim.nf"
-    process "TRIM"
-    test("trims a real fastq") {
-        when { process { "input[0] = file('test.fastq.gz')" } }
-        then { assert process.success }
-    }
-}</code></pre>
-            </div>`,
-            why:"This is the portfolio piece that proves pipeline skills beyond tutorials.",
-            outcomes:["Structure a pipeline like nf-core does, with modules and docs","Add automated tests (nf-test) and CI"],
-            resources:[
-              {name:"nf-core pipeline structure guidelines", url:"https://nf-co.re/docs/guidelines/pipelines", note:"study, don't just copy"},
-              {name:"nf-test", url:"https://www.nf-test.com/", note:"testing Nextflow pipelines"}
-            ],
-            project:"Build an nf-core-style pipeline for a real task (e.g. QC → align → variant call) with automated tests and a clear README.",
-            checklist:["Pipeline handles more than one sample correctly","Added at least one automated nf-test","README lets a stranger run it without asking you questions"]
-          }
-        ]
-      },
-      {
-        id:"containers", title:"Containers & Reproducibility",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>A container packages a tool with its exact dependencies so it runs identically on any machine with Docker/Singularity installed — no conda, no manual installs:</p>
-              <pre><code>docker run --rm -v $PWD:/data staphb/samtools samtools view -h /data/aligned.bam | head</code></pre>
-              <p><code>-v $PWD:/data</code> mounts your current folder into the container at <code>/data</code>, so the container can see your files.</p>
-            </div>`,
-            why:"\"Works on my machine\" isn't good enough for anything you want rerun later.",
-            outcomes:["Understand what containers solve","Pull and run an existing bioinformatics container"],
-            resources:[{name:"Biocontainers", url:"https://biocontainers.pro/", note:"ready-made bio containers"}],
-            project:"Run one tool via an existing Docker/Singularity image instead of installing it locally.",
-            checklist:["Ran a tool from a pre-built container successfully","Can explain why this avoided an install headache"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A Dockerfile is a recipe for building your own image, one instruction per layer:</p>
-              <pre><code>FROM continuumio/miniconda3
-RUN conda install -c bioconda samtools=1.19
-COPY analyze.py /app/analyze.py
-ENTRYPOINT ["python", "/app/analyze.py"]</code></pre>
-              <p>Bioconda is a conda channel with thousands of pre-packaged bioinformatics tools — often the fastest path to a reproducible environment is <code>mamba install -c bioconda &lt;tool&gt;</code> instead of building from source.</p>
-            </div>`,
-            why:"Writing your own image is what lets you containerize work nobody's packaged yet.",
-            outcomes:["Write a Dockerfile from scratch","Manage tool versions with Bioconda"],
-            resources:[
-              {name:"Docker Curriculum", url:"https://docker-curriculum.com/", note:"hands-on intro"},
-              {name:"Bioconda", url:"https://bioconda.github.io/", note:"bio-specific packages"}
-            ],
-            project:"Containerize one of your own tools or scripts with a Dockerfile you wrote yourself.",
-            checklist:["Built a working Docker image from scratch","Pipeline or script runs identically via container and via conda env"]
-          },
-          { key:"advanced", label:"Advanced", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>Pinning <code>samtools=1.19</code> instead of leaving the version unpinned is what makes a container reproducible next year, not just today — <code>:latest</code> silently changes under you. Nextflow attaches a container per process:</p>
-              <pre><code>process ALIGN {
-    container "staphb/bwa:0.7.17"
-    ...
-}</code></pre>
-              <p>A lockfile (e.g. <code>conda-lock</code>) pins every transitive dependency's exact version, not just the ones you named directly.</p>
-            </div>`,
-            why:"Pinning versions per-process is what keeps a pipeline reproducible years later, not just this week.",
-            outcomes:["Attach containers per-process in Nextflow","Pin versions with lockfiles instead of floating tags"],
-            resources:[{name:"Nextflow — Container docs", url:"https://www.nextflow.io/docs/latest/container.html", note:"official"}],
-            project:"Containerize every process of a pipeline with version-pinned images, not `:latest`.",
-            checklist:["Every process has an explicit, pinned container/image version","Can explain why `:latest` is a reproducibility risk"]
-          }
-        ]
-      },
-      {
-        id:"hpc", title:"HPC & Cluster Computing",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>SLURM manages a shared pool of compute nodes: you submit a job description, it queues until resources are free, then runs it. <code>sbatch</code> submits, <code>squeue</code> shows the queue, <code>scancel</code> kills a job:</p>
-              <pre><code>#!/bin/bash
-#SBATCH --job-name=align
-#SBATCH --time=02:00:00
-#SBATCH --mem=8G
-bwa mem ref.fa reads.fq &gt; aligned.sam</code></pre>
-              <p>Submit it with <code>sbatch align.sh</code>, then check <code>squeue -u $USER</code> to see it move from PENDING to RUNNING.</p>
-            </div>`,
-            why:"Most real bioinformatics compute still runs on a shared cluster, not a laptop.",
-            outcomes:["Understand what a job scheduler does","Submit and monitor a simple SLURM job"],
-            resources:[{name:"SLURM Quick Start", url:"https://slurm.schedmd.com/quickstart.html", note:"official"}],
-            project:"Submit and monitor one SLURM job without help.",
-            checklist:["Submitted a SLURM job and checked its status","Found and read a job's log/output file"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>Requesting way more memory/time than a job needs wastes your priority in the scheduler's eyes; requesting too little gets your job killed mid-run. A job array runs the same script once per sample, each with a different <code>$SLURM_ARRAY_TASK_ID</code>:</p>
-              <pre><code>#SBATCH --array=1-24
-sample=$(sed -n "\${SLURM_ARRAY_TASK_ID}p" samples.txt)
-bwa mem ref.fa "\${sample}.fq" &gt; "\${sample}.sam"</code></pre>
-              <p>That's 24 independent jobs from one submission, each processing a different line of <code>samples.txt</code>.</p>
-            </div>`,
-            why:"Guessing at resource requests wastes your time and everyone else's queue priority.",
-            outcomes:["Request CPUs/memory/time sensibly instead of guessing","Use job arrays for multi-sample tasks"],
-            resources:[{name:"SLURM — job arrays", url:"https://slurm.schedmd.com/job_array.html", note:"official"}],
-            project:"Run a multi-sample analysis as a single SLURM job array instead of submitting jobs by hand.",
-            checklist:["Used a job array for a multi-sample task","Resource request was based on an actual estimate, not a guess"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Nextflow's SLURM executor submits each process as its own SLURM job automatically — you don't write <code>sbatch</code> scripts by hand at all:</p>
-              <pre><code>// nextflow.config
-process.executor = 'slurm'
-process.queue = 'standard'
-process.memory = '8 GB'</code></pre>
-              <p>Nextflow tracks every job's state and resubmits failed ones according to your retry policy, which is the real advantage over a hand-rolled array of <code>sbatch</code> calls at scale.</p>
-            </div>`,
-            why:"Connecting Nextflow to the cluster is what makes a pipeline actually production-ready.",
-            outcomes:["Run a Nextflow pipeline through a cluster executor","Reason about queue priority and large batch efficiency"],
-            resources:[{name:"Nextflow — executors", url:"https://www.nextflow.io/docs/latest/executor.html", note:"official"}],
-            project:"Run your Nextflow pipeline through a SLURM executor at scale, across many samples.",
-            checklist:["Nextflow pipeline runs via a cluster executor, not just locally","Ran it successfully across more samples than you'd submit by hand"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"analysis", title:"Data Analysis",
-    blurb:"The transferable analyst skillset — this is what makes 'data analyst' and 'data scientist' titles realistic, not just bioinformatics-adjacent.",
-    topics:[
-      {
-        id:"pandas", title:"pandas & NumPy",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <pre><code>import pandas as pd
-df = pd.read_csv("samples.csv")
-df[df["condition"] == "treated"].describe()</code></pre>
-              <p><code>read_csv</code> returns a DataFrame — a table where each column has one type. Boolean indexing (<code>df[df["col"] == x]</code>) is how you filter rows, and it reads almost like the English sentence describing what you want.</p>
-            </div>`,
-            why:"pandas is the shared vocabulary of nearly every data role outside pure engineering.",
-            outcomes:["Load, filter, and compute basic stats on tabular data"],
-            resources:[{name:"10 Minutes to pandas", url:"https://pandas.pydata.org/docs/user_guide/10min.html", note:"official quick-start"}],
-            project:"Load a real dataset, filter it, and describe it with basic pandas calls.",
-            checklist:["Loaded and filtered a real CSV with pandas","Computed and interpreted basic summary stats"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>summary = (df.groupby("condition")["count"]
-             .agg(["mean", "std"])
-             .reset_index())
-merged = pd.merge(samples_df, metadata_df, on="sample_id", how="left")</code></pre>
-              <p><code>groupby</code> splits the table by a column's values, applies a function to each group, then recombines the results. <code>merge</code> is SQL's JOIN for DataFrames — <code>how="left"</code> keeps every row from the left table even if there's no match on the right.</p>
-            </div>`,
-            why:"groupby and merge are what turn raw rows into an actual answer.",
-            outcomes:["Clean, group, and merge real tabular data","Vectorize operations with NumPy instead of manual loops"],
-            resources:[{name:"Kaggle — Pandas course", url:"https://www.kaggle.com/learn/pandas", note:"free, exercise-driven"}],
-            project:"Take a messy lab/sample metadata spreadsheet and write a pandas script that cleans it and outputs a summary report.",
-            checklist:["Solved a groupby+merge problem without looking up syntax twice","Replaced a manual loop with a vectorized NumPy operation"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p><code>.apply()</code> with a Python function runs row by row in a Python loop under the hood — slow on large tables. The same logic written with NumPy/pandas built-ins runs in compiled code:</p>
-              <pre><code># slow: df["gc"] = df["seq"].apply(lambda s: gc_content(s))
-# fast:
-g = df["seq"].str.count("[GC]")
-df["gc"] = g / df["seq"].str.len()</code></pre>
-              <p>Downcasting dtypes (<code>df["sample_id"] = df["sample_id"].astype("category")</code>) can cut memory use by more than half on large, repetitive text columns.</p>
-            </div>`,
-            why:"Slow analysis code is often just un-vectorized pandas — this is a very fixable, very visible skill.",
-            outcomes:["Avoid `.apply()` where vectorization is possible","Optimize memory with dtypes on large tables"],
-            resources:[{name:"pandas — Enhancing performance", url:"https://pandas.pydata.org/docs/user_guide/enhancingperf.html", note:"official"}],
-            project:"Refactor a slow analysis script to run meaningfully faster using vectorized pandas/NumPy, and measure the before/after.",
-            checklist:["Measured a real before/after speed improvement","Can explain why the original version was slow"]
-          }
-        ]
-      },
-      {
-        id:"sql", title:"SQL",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <pre><code>SELECT sample_id, concentration
-FROM samples
-WHERE condition = 'treated'
-ORDER BY concentration DESC;</code></pre>
-              <p>SQL reads close to English: pick columns (<code>SELECT</code>), from a table (<code>FROM</code>), filter rows (<code>WHERE</code>), then order them (<code>ORDER BY</code>).</p>
-            </div>`,
-            why:"Most real-world data lives in databases, not CSVs.",
-            outcomes:["Write SELECT/WHERE/ORDER BY queries confidently"],
-            resources:[{name:"SQLBolt", url:"https://sqlbolt.com/", note:"interactive basics"}],
-            project:"Write 5 basic queries answering real questions against a sample database.",
-            checklist:["Wrote 5 working SELECT queries unaided","Comfortable with WHERE and ORDER BY from memory"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>SELECT s.sample_id, s.concentration, e.operator
-FROM samples s
-JOIN experiments e ON s.experiment_id = e.id
-WHERE e.date &gt;= '2026-01-01';</code></pre>
-              <p>A JOIN combines rows from two tables where a condition matches — here, every sample with its experiment's operator. Primary keys uniquely identify a row; foreign keys (<code>experiment_id</code>) point to another table's primary key, and that relationship is what the JOIN condition expresses.</p>
-            </div>`,
-            why:"Joins and schema design are non-negotiable for analyst and engineer roles alike.",
-            outcomes:["Write joins, aggregations, and subqueries confidently","Design a simple normalized schema"],
-            resources:[{name:"Mode SQL Tutorial", url:"https://mode.com/sql-tutorial/", note:"analyst-focused depth"}],
-            project:"Design a small SQLite schema for sample/experiment tracking and write 10 queries answering real questions about it.",
-            checklist:["Wrote a multi-table join from memory","Designed a schema with sensible primary/foreign keys"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>SELECT sample_id, concentration,
-       AVG(concentration) OVER (PARTITION BY condition) AS condition_avg
-FROM samples;</code></pre>
-              <p>A window function computes an aggregate (like AVG) per row without collapsing the rows the way GROUP BY does — <code>PARTITION BY</code> defines the group each row is compared against. <code>EXPLAIN ANALYZE</code> in front of a slow query shows exactly which step is expensive, usually a missing index.</p>
-            </div>`,
-            why:"Window functions and query optimization are what separate 'can query' from 'can analyze.'",
-            outcomes:["Use window functions and CTEs for real analysis","Read a query plan and spot an obvious inefficiency"],
-            resources:[{name:"PostgreSQL — Window Functions", url:"https://www.postgresql.org/docs/current/tutorial-window.html", note:"official"}],
-            project:"Rewrite a slow multi-join query using CTEs/window functions and measure the improvement.",
-            checklist:["Used a window function to solve a real problem","Measured a query-time improvement after rewriting"]
-          }
-        ]
-      },
-      {
-        id:"viz", title:"Data Visualization",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <pre><code>import matplotlib.pyplot as plt
-plt.scatter(df["concentration"], df["count"])
-plt.xlabel("Concentration (ng/µL)"); plt.ylabel("Read count")
-plt.title("Yield vs. concentration")</code></pre>
-              <p>A chart without axis labels and a title is a chart nobody but you can read six months from now.</p>
-            </div>`,
-            why:"Being able to show a finding clearly is often what makes an analysis actually get used.",
-            outcomes:["Build basic charts with matplotlib/seaborn"],
-            resources:[{name:"Matplotlib — pyplot tutorial", url:"https://matplotlib.org/stable/tutorials/pyplot.html", note:"official"}],
-            project:"Make 3 basic, correctly-labeled charts of a real dataset.",
-            checklist:["Made 3 charts with proper axis labels and titles","Picked chart types that actually fit the data"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>import plotly.express as px
-fig = px.scatter(df, x="concentration", y="count", color="condition", hover_data=["sample_id"])
-fig.show()</code></pre>
-              <p>Plotly charts are interactive by default — hover, zoom, and filter by clicking the legend — which turns a static figure into something a colleague can actually explore themselves.</p>
-            </div>`,
-            why:"Interactivity turns a static figure into something people actually explore.",
-            outcomes:["Choose the right chart for the question, not just the data type","Build interactive charts with Plotly"],
-            resources:[
-              {name:"Fundamentals of Data Visualization — Claus Wilke", url:"https://clauswilke.com/dataviz/", note:"free online book"},
-              {name:"Plotly for Python", url:"https://plotly.com/python/", note:"interactive charts"}
-            ],
-            project:"Build an interactive dashboard (Plotly or Streamlit) over one of your own real datasets.",
-            checklist:["Can justify chart-type choice for 3 different question types","Built one interactive dashboard from real data"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Streamlit turns a Python script into a shareable web app with almost no extra code — every top-level statement just re-runs when a widget changes:</p>
-              <pre><code>import streamlit as st
-condition = st.selectbox("Condition", df["condition"].unique())
-st.plotly_chart(px.scatter(df[df["condition"]==condition], x="concentration", y="count"))</code></pre>
-              <p><code>streamlit run app.py</code> serves it locally; Streamlit Community Cloud deploys it to a public URL for free.</p>
-            </div>`,
-            why:"A dashboard only someone else can open is the difference between a demo and a tool.",
-            outcomes:["Deploy a dashboard app others can actually open via a link","Apply thoughtful, accessible design (color, annotation)"],
-            resources:[{name:"Streamlit docs", url:"https://docs.streamlit.io/", note:"deploy an app"}],
-            project:"Deploy an interactive dashboard app that someone else can open via a link without your help.",
-            checklist:["Deployed a dashboard reachable by URL","Someone other than you successfully used it unassisted"]
-          }
-        ]
-      },
-      {
-        id:"stats", title:"Statistics for Analysts",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>Mean is sensitive to outliers; median isn't — report both when a distribution might be skewed. Standard deviation describes spread around the mean in the same units as the data, which is why it's more interpretable than variance (its square).</p>
-              <pre><code>df["count"].mean(), df["count"].median(), df["count"].std()</code></pre>
-            </div>`,
-            why:"Descriptive stats are the foundation everything else assumes you have.",
-            outcomes:["Compute and interpret basic descriptive statistics"],
-            resources:[{name:"Seeing Theory", url:"https://seeing-theory.brown.edu/", note:"visual, intuition-first"}],
-            project:"Compute and correctly interpret descriptive statistics for a real dataset.",
-            checklist:["Computed mean/median/variance and explained what each tells you","Correctly described a distribution's shape in plain language"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A t-test asks whether two groups' means differ more than you'd expect from random noise alone — it assumes roughly normal data and similar variance between groups. A chi-square test asks the equivalent question for categorical counts, not continuous measurements:</p>
-              <pre><code>from scipy import stats
-stats.ttest_ind(treated["count"], control["count"])</code></pre>
-              <p>The p-value is the probability of seeing a difference this large (or larger) if there were actually no real difference — it is not the probability that your hypothesis is true.</p>
-            </div>`,
-            why:"Understanding what a test assumes is what keeps an analysis from quietly being wrong.",
-            outcomes:["Know when to use which hypothesis test, and why","Interpret p-values and confidence intervals correctly"],
-            resources:[{name:"StatQuest (YouTube)", url:"https://www.youtube.com/@statquest", note:"concept explanations"}],
-            project:"Redo one past analysis's statistical test completely from scratch, writing out the assumptions before running it.",
-            checklist:["Picked a test and justified it in writing, not by habit","Checked at least one assumption before trusting the result"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Testing the same hypothesis across many genes/samples inflates your false-positive rate — with 10,000 independent tests at p&lt;0.05, roughly 500 "significant" results are expected by chance alone. Benjamini-Hochberg correction controls the false discovery rate instead of the per-test error rate:</p>
-              <pre><code>from statsmodels.stats.multitest import multipletests
-rejected, q_values, _, _ = multipletests(p_values, method="fdr_bh")</code></pre>
-              <p>Cohen's d or a simple percent difference reports how big an effect is — a p-value alone never tells you that.</p>
-            </div>`,
-            why:"Reporting a p-value alone is how real findings get overstated or missed.",
-            outcomes:["Apply multiple-testing correction when it's needed","Report effect sizes, not just significance"],
-            resources:[{name:"StatQuest — advanced playlist", url:"https://www.youtube.com/@statquest/playlists", note:"multiple testing, power, etc."}],
-            project:"Redo an analysis accounting for multiple comparisons, and report effect sizes alongside p-values.",
-            checklist:["Applied a multiple-testing correction where it was needed","Reported an effect size, not just a p-value"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"ml", title:"Machine Learning",
-    blurb:"The classical ML layer that sits between data analysis and AI agents — skipping it leaves a visible gap on a data-scientist-leaning resume.",
-    topics:[
-      {
-        id:"ml-basics", title:"Machine Learning (scikit-learn)",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A model learns a pattern from training data and is checked against test data it never saw, so you measure how well it generalizes rather than how well it memorized:</p>
-              <pre><code>from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeClassifier
-
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
-model = DecisionTreeClassifier().fit(X_train, y_train)
-model.score(X_test, y_test)</code></pre>
-            </div>`,
-            why:"Seeing a model trained end-to-end once demystifies the rest of this track.",
-            outcomes:["Understand train/test splits and why they exist","Run a basic classifier or regressor from a guided exercise"],
-            resources:[{name:"Kaggle — Intro to Machine Learning", url:"https://www.kaggle.com/learn/intro-to-machine-learning", note:"free, exercise-driven"}],
-            project:"Complete a guided Kaggle exercise training one model end-to-end.",
-            checklist:["Trained a model with a proper train/test split","Can explain what the split is protecting against"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"2–3 wks",
-            lesson:`<div class="lesson-content">
-              <p>Accuracy is misleading on imbalanced data — a model that always predicts the majority class can score 95% accuracy while being useless. Precision/recall or AUC are usually the honest metric for rare-outcome problems. Overfitting looks like a great training score and a poor test score:</p>
-              <pre><code>from sklearn.metrics import classification_report
-print(classification_report(y_test, model.predict(X_test)))</code></pre>
-            </div>`,
-            why:"Applying ML to your own messy real data is a different skill than a clean tutorial dataset.",
-            outcomes:["Train/evaluate a model on your own real dataset","Choose and justify the right metric","Recognize overfitting"],
-            resources:[{name:"scikit-learn — Getting Started", url:"https://scikit-learn.org/stable/getting_started.html", note:"official"}],
-            project:"Train a classifier or regressor on a real dataset from your own field and report performance honestly, including failure cases.",
-            checklist:["Built a model with no leaked data in the split","Found at least one case where the model is wrong, and why"]
-          },
-          { key:"advanced", label:"Advanced", time:"2–3 wks",
-            lesson:`<div class="lesson-content">
-              <p>A <code>Pipeline</code> chains preprocessing and the model into one object, so the exact same transform applied during training is guaranteed to run during prediction — a common leakage bug is fitting a scaler on the full dataset before splitting:</p>
-              <pre><code>from sklearn.pipeline import Pipeline
-from sklearn.model_selection import GridSearchCV
-
-pipe = Pipeline([("scale", StandardScaler()), ("model", RandomForestClassifier())])
-grid = GridSearchCV(pipe, {"model__n_estimators": [100, 300]}, cv=5)
-grid.fit(X_train, y_train)</code></pre>
-              <p>Cross-validation (<code>cv=5</code>) trains and validates 5 times on different splits of the training data alone — the test set stays untouched until the very end.</p>
-            </div>`,
-            why:"Feature engineering and proper validation are what separate a toy model from a defensible one.",
-            outcomes:["Engineer features deliberately, with a documented rationale","Use cross-validation and hyperparameter tuning properly","Build a reusable sklearn Pipeline, avoiding leakage"],
-            resources:[{name:"scikit-learn — Pipelines & composite estimators", url:"https://scikit-learn.org/stable/modules/compose.html", note:"official"}],
-            project:"Build an end-to-end sklearn Pipeline with cross-validation and hyperparameter tuning, and document a specific leakage check you ran.",
-            checklist:["Built a full sklearn Pipeline object, not ad-hoc steps","Tuned hyperparameters with cross-validation","Explicitly checked for and ruled out data leakage"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"engineering", title:"Data Engineering",
-    blurb:"Move from analyzing data that's already clean to building the systems that make data usable in the first place — the data-engineer and AI-readiness skillset.",
-    topics:[
-      {
-        id:"etl", title:"ETL & Orchestration",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <pre><code>import pandas as pd, sqlite3
-df = pd.read_csv("raw_samples.csv")          # extract
-df["conc_ng_ul"] = df["conc_ng_ml"] / 1000   # transform
-sqlite3.connect("lab.db")                    # load (then write df via to_sql)</code></pre>
-              <p>Extract pulls data from its source as-is; transform is every cleaning/reshaping step; load writes the result somewhere queryable. Writing this by hand once is how you understand what an orchestrator is actually automating.</p>
-            </div>`,
-            why:"See the extract/transform/load shape once by hand before automating it.",
-            outcomes:["Understand the extract → transform → load shape"],
-            resources:[{name:"Prefect — Getting started", url:"https://docs.prefect.io/latest/getting-started/", note:"modern, Python-native"}],
-            project:"Write a manual 3-step script moving data from a raw file into SQLite.",
-            checklist:["Wrote a working extract→transform→load script by hand"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A Prefect flow is just Python functions decorated to track state, retries, and logs automatically:</p>
-              <pre><code>from prefect import flow, task
-
-@task(retries=2)
-def extract(): ...
-
-@flow
-def etl_pipeline():
-    data = extract()
-    transform(data)
-
-etl_pipeline.serve(cron="0 2 * * *")</code></pre>
-              <p><code>.serve(cron=...)</code> schedules it without a separate cron job or server to babysit.</p>
-            </div>`,
-            why:"Real pipelines run on a schedule and need to survive being left alone.",
-            outcomes:["Orchestrate a flow with Prefect or Airflow","Schedule and monitor it instead of running it by hand"],
-            resources:[
-              {name:"Prefect docs", url:"https://docs.prefect.io/", note:"official"},
-              {name:"Apache Airflow tutorial", url:"https://airflow.apache.org/docs/apache-airflow/stable/tutorial/", note:"industry standard"}
-            ],
-            project:"Turn your manual ETL script into a scheduled, monitored Prefect or Airflow flow.",
-            checklist:["Flow runs unattended on a schedule","Can explain the DAG to someone unfamiliar with the tool"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Idempotent means running the flow twice on the same input produces the same result, not duplicated rows — usually achieved with an upsert (<code>INSERT ... ON CONFLICT</code>) instead of a blind <code>INSERT</code>. Retries handle transient failures (a flaky network call); alerting (e.g. a Slack webhook on failure) is what tells you about the ones retries couldn't fix.</p>
-            </div>`,
-            why:"Resilience is what makes a pipeline production-grade instead of a demo that broke once and got abandoned.",
-            outcomes:["Handle failures with retries and alerting","Design idempotent reruns and backfills"],
-            resources:[{name:"Prefect — error handling", url:"https://docs.prefect.io/latest/concepts/states/", note:"official"}],
-            project:"Make the flow resilient: automatic retries, idempotent reruns, and a failure alert.",
-            checklist:["Flow retries automatically on transient failure","Rerunning the flow doesn't duplicate or corrupt data"]
-          }
-        ]
-      },
-      {
-        id:"model", title:"Data Modeling & Warehousing",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <pre><code>CREATE TABLE samples (
-    sample_id TEXT PRIMARY KEY,
-    experiment_id TEXT REFERENCES experiments(id),
-    collected_at DATE
-);</code></pre>
-              <p>A primary key uniquely identifies each row; a foreign key references another table's primary key instead of duplicating its data — that's normalization.</p>
-            </div>`,
-            why:"How you shape data determines how fast and correctly it can be queried later.",
-            outcomes:["Design a simple normalized table structure"],
-            resources:[{name:"BigQuery documentation", url:"https://cloud.google.com/bigquery/docs", note:"concrete warehouse example"}],
-            project:"Design a normalized table structure for one of your own real datasets.",
-            checklist:["Drew the schema before writing any SQL","Avoided obvious redundancy in the design"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A star schema has one fact table (the measurements — one row per result) surrounded by dimension tables (the context — samples, conditions, dates) it references by key:</p>
-              <pre><code>-- fact table
-CREATE TABLE results (sample_key INT, date_key INT, measurement FLOAT);
--- dimension table
-CREATE TABLE dim_sample (sample_key INT PRIMARY KEY, sample_id TEXT, species TEXT);</code></pre>
-              <p>OLTP systems (like a lab information system) optimize for fast single-row writes; OLAP/warehouses optimize for scanning millions of rows at once — that's why you don't run analytics directly against production OLTP tables.</p>
-            </div>`,
-            why:"Fact/dimension modeling is the shape almost every analytics warehouse actually uses.",
-            outcomes:["Design a star schema for analytical queries","Understand OLTP vs. OLAP use cases"],
-            resources:[{name:"BigQuery documentation", url:"https://cloud.google.com/bigquery/docs", note:"schema design examples"}],
-            project:"Model a star schema for an experiment-results warehouse (fact table of results + dimension tables for samples, conditions, dates).",
-            checklist:["Schema supports at least 3 different analytical questions","Can explain fact vs. dimension tables to someone new"]
-          },
-          { key:"advanced", label:"Advanced", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A slowly changing dimension handles an attribute that changes over time (a sample's storage location) without losing history — Type 2 adds a new row with a valid-from/valid-to date range instead of overwriting the old value. Partitioning a table by date means a query filtered to one month only scans that month's data, not the whole table:</p>
-              <pre><code>-- BigQuery example: results partitioned by date_key
-ALTER TABLE results SET OPTIONS (partition_expiration_days=NULL);</code></pre>
-            </div>`,
-            why:"Performance at scale is where naive schema design quietly falls apart.",
-            outcomes:["Design slowly changing dimensions","Partition/cluster tables for query performance"],
-            resources:[{name:"BigQuery — partitioned tables", url:"https://cloud.google.com/bigquery/docs/partitioned-tables", note:"official"}],
-            project:"Add a slowly-changing-dimension design and partition a large table for performance, measuring the difference.",
-            checklist:["Implemented a slowly changing dimension correctly","Measured a real query-performance improvement from partitioning"]
-          }
-        ]
-      },
-      {
-        id:"cloud", title:"Cloud Fundamentals",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <pre><code>aws s3 cp results.tsv s3://my-lab-bucket/results/
-aws s3 cp s3://my-lab-bucket/raw/sample1.fastq.gz .</code></pre>
-              <p>Object storage (S3/GCS) is just files-as-a-service: no server to manage, pay per GB stored and transferred.</p>
-            </div>`,
-            why:"Compute and storage increasingly live off your laptop.",
-            outcomes:["Upload/download data from object storage (S3/GCS)"],
-            resources:[{name:"AWS Skill Builder (free tier)", url:"https://skillbuilder.aws/", note:"structured, free courses"}],
-            project:"Move a small dataset to S3/GCS and retrieve it via the CLI.",
-            checklist:["Uploaded and downloaded data from cloud storage via CLI"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A VM is a full machine you rent by the hour — you SSH in exactly like a local server. IAM controls who/what can do which actions on which resources; the most common early mistake is a key with far more permissions than the job needs.</p>
-              <pre><code>ssh -i key.pem ubuntu@203.0.113.42</code></pre>
-            </div>`,
-            why:"Running real compute on a cloud VM is a baseline expectation now, not a specialty.",
-            outcomes:["Run a compute job on a cloud VM","Understand basic IAM/permissions"],
-            resources:[{name:"Google Cloud Skills Boost", url:"https://www.cloudskillsboost.google/", note:"alternative track"}],
-            project:"Run your pipeline's compute step end-to-end on a free-tier VM.",
-            checklist:["Ran a real job on a cloud VM end-to-end","Understand roughly what the setup would cost at scale"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Terraform describes infrastructure as a file instead of clicks in a console — the same file can recreate the exact setup on a teammate's account:</p>
-              <pre><code>resource "aws_s3_bucket" "results" {
-  bucket = "my-lab-results-bucket"
-}</code></pre>
-              <p><code>terraform apply</code> creates what the file describes; <code>terraform destroy</code> tears it down completely — which is also how you avoid forgetting a $40/month VM running nothing.</p>
-            </div>`,
-            why:"Infrastructure-as-code and serverless are how cloud setups stop being one-off clicking.",
-            outcomes:["Define infrastructure as code (Terraform) or use a serverless function"],
-            resources:[{name:"Terraform — Get Started", url:"https://developer.hashicorp.com/terraform/tutorials", note:"official"}],
-            project:"Define your cloud setup as code with Terraform, or run your job as a serverless function instead of a persistent VM.",
-            checklist:["Infrastructure is defined as code, reproducible from scratch","Can tear it down and rebuild it from the code alone"]
-          }
-        ]
-      },
-      {
-        id:"ai-data", title:"Preparing Datasets for AI/ML",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>Validation means checking assumptions before they become 3am bugs: are there nulls where there shouldn't be, duplicate IDs, values outside a sane range?</p>
-              <pre><code>assert df["sample_id"].is_unique
-assert df["concentration"].between(0, 10000).all()</code></pre>
-            </div>`,
-            why:"This is the hinge skill connecting bioinformatics data work to AI-agent work.",
-            outcomes:["Understand what \"clean and structured\" means for downstream ML/LLM use"],
-            resources:[{name:"Hugging Face — Datasets docs", url:"https://huggingface.co/docs/datasets", note:"official"}],
-            project:"Run basic validation checks on one of your own datasets and fix what they turn up.",
-            checklist:["Wrote and ran at least 3 validation checks on real data"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Chunking splits long text into pieces small enough for a model's context window, usually with some overlap so a sentence isn't cut mid-idea across chunk boundaries:</p>
-              <pre><code>from langchain_text_splitters import RecursiveCharacterTextSplitter
-chunks = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50).split_text(protocol_text)</code></pre>
-              <p>An embedding turns a chunk of text into a vector of numbers positioned so that similar meaning ends up close together in that vector space — that's what makes semantic search possible later.</p>
-            </div>`,
-            why:"Chunking and embeddings are the mechanics behind almost every RAG system.",
-            outcomes:["Chunk text data with a repeatable rule","Understand embeddings at a working level"],
-            resources:[{name:"Hugging Face — Datasets docs", url:"https://huggingface.co/docs/datasets", note:"practical dataset prep"}],
-            project:"Clean, chunk, and package a real dataset (papers, protocols, results) as embeddings-ready.",
-            checklist:["Chunked text data with a documented, repeatable rule","Dataset is in a format a RAG pipeline could ingest directly"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>DVC versions large data files the way Git versions code — it stores a small pointer file in Git and the actual data in cloud storage, so <code>git log</code> on the pointer shows exactly which dataset version a given analysis used:</p>
-              <pre><code>dvc add raw_dataset.csv
-git add raw_dataset.csv.dvc && git commit -m "v2 dataset: added 40 new samples"</code></pre>
-            </div>`,
-            why:"Ad-hoc cleaning scripts don't survive the dataset changing — a real pipeline does.",
-            outcomes:["Version datasets instead of silently overwriting them","Check for quality/bias issues systematically"],
-            resources:[{name:"DVC docs", url:"https://dvc.org/doc", note:"dataset versioning"}],
-            project:"Build a repeatable, versioned data-prep pipeline for your AI dataset instead of a one-off script.",
-            checklist:["Dataset changes are versioned, not silently overwritten","Pipeline reruns cleanly on an updated source dataset"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"agents", title:"AI Agent Building",
-    blurb:"Go from using AI tools to building them — the piece that makes 'AI agent builder' a credible line on a resume, not a buzzword.",
-    topics:[
-      {
-        id:"llm-api", title:"LLM & API Fundamentals",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <pre><code>import anthropic
-client = anthropic.Anthropic()
-msg = client.messages.create(
-    model="claude-sonnet-5",
-    max_tokens=500,
-    messages=[{"role": "user", "content": "Summarize this protocol in 3 bullets: ..."}]
-)
-print(msg.content[0].text)</code></pre>
-              <p>The response isn't magic — it's one HTTP call with your text in, the model's text out.</p>
-            </div>`,
-            why:"Before any framework, see what a model call actually looks like underneath it.",
-            outcomes:["Call an LLM API with a simple prompt via an SDK"],
-            resources:[{name:"Anthropic Cookbook", url:"https://github.com/anthropics/anthropic-cookbook", note:"worked examples"}],
-            project:"Write a script that sends one prompt to an LLM API and prints the response.",
-            checklist:["Made a successful API call and printed the response"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>A system prompt sets persistent instructions separate from the user's message — it's where you'd put "you are a lab-notebook summarizer, be concise" rather than repeating it every call. Tokens are the units the model actually counts against context-window and cost limits — roughly 4 characters of English per token, but code and other languages vary:</p>
-              <pre><code>msg = client.messages.create(
-    model="claude-sonnet-5",
-    system="You summarize lab notes in 3 bullets, no fluff.",
-    max_tokens=300,
-    messages=[...]
-)</code></pre>
-            </div>`,
-            why:"Frameworks hide tokens, context windows, and system prompts — understand them before they're hidden from you.",
-            outcomes:["Make raw API calls without an SDK","Understand tokens, context windows, and system prompts as real constraints"],
-            resources:[{name:"Anthropic API docs — Messages API", url:"https://docs.claude.com/en/api/messages", note:"official"}],
-            project:"Build a CLI tool that calls an LLM API directly (no framework) to summarize your own lab notes or papers.",
-            checklist:["Made a raw API call and parsed the response yourself","Can explain what a system prompt actually changes"]
-          },
-          { key:"advanced", label:"Advanced", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>Streaming returns tokens as they're generated instead of waiting for the full response — useful for long outputs and responsive CLIs/UIs:</p>
-              <pre><code>with client.messages.stream(model="claude-sonnet-5", max_tokens=500, messages=[...]) as stream:
-    for text in stream.text_stream:
-        print(text, end="", flush=True)</code></pre>
-              <p>A rate-limit error (HTTP 429) should trigger a backoff-and-retry, not a crash — the response headers usually tell you how long to wait.</p>
-            </div>`,
-            why:"Streaming, structured output, and real error handling are what make an API call production-usable.",
-            outcomes:["Stream responses and request structured output","Handle rate limits and failures with retries"],
-            resources:[{name:"Anthropic docs — tool use & streaming", url:"https://docs.claude.com/en/docs/build-with-claude/tool-use", note:"official"}],
-            project:"Build a robust CLI tool with streaming output, structured output, and proper retry/error handling.",
-            checklist:["Tool streams output instead of waiting for the full response","Handles a bad/empty/rate-limited response without crashing"]
-          }
-        ]
-      },
-      {
-        id:"rag", title:"RAG & Tool-Use Agents",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <p>RAG (retrieval-augmented generation) means: before asking the model a question, first search your own documents for relevant passages, and include those passages in the prompt — so the model answers from your actual data instead of only what it memorized during training.</p>
-            </div>`,
-            why:"Run someone else's working RAG example before building your own from scratch.",
-            outcomes:["Understand what retrieval-augmented generation actually does"],
-            resources:[{name:"Anthropic — Building Effective Agents", url:"https://www.anthropic.com/research/building-effective-agents", note:"design principles"}],
-            project:"Run an existing RAG tutorial/example end-to-end and inspect what it retrieves.",
-            checklist:["Ran a working RAG example and inspected the retrieved chunks"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"2–3 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
-docs = SimpleDirectoryReader("protocols/").load_data()
-index = VectorStoreIndex.from_documents(docs)
-response = index.as_query_engine().query("What's the incubation time in protocol 3?")</code></pre>
-              <p>Under the hood this embeds each document chunk, embeds your question the same way, and retrieves the chunks whose embeddings are closest — check those retrieved chunks by hand at least once; a wrong answer is often a retrieval problem, not a model problem.</p>
-            </div>`,
-            why:"Building RAG over your own documents is the real skill — tutorials use data that was already clean.",
-            outcomes:["Build a retrieval pipeline over your own documents","Check retrieval quality by hand, not just by vibes"],
-            resources:[{name:"LlamaIndex docs", url:"https://docs.llamaindex.ai/", note:"RAG-focused framework"}],
-            project:"Build a RAG agent over your own papers/protocols folder, using a dataset you prepared in the AI/ML data-prep topic.",
-            checklist:["Retrieval returns genuinely relevant chunks, checked by hand","Tested it against questions you already know the right answer to"]
-          },
-          { key:"advanced", label:"Advanced", time:"2 wks",
-            lesson:`<div class="lesson-content">
-              <p>Tool use lets the model request that YOUR code run a function, then continue reasoning with the result — the model never executes anything itself, it just asks:</p>
-              <pre><code>tools = [{"name": "query_db", "description": "Run a read-only SQL query", "input_schema": {}}]
-# if the model's response includes a tool_use block, you run query_db() yourself
-# and send the result back as a tool_result in the next message</code></pre>
-            </div>`,
-            why:"Tool-use is what turns an agent that answers into one that acts.",
-            outcomes:["Give an agent a tool it can call to take real action"],
-            resources:[{name:"Anthropic docs — tool use", url:"https://docs.claude.com/en/docs/build-with-claude/tool-use", note:"official"}],
-            project:"Add at least one real tool call to your RAG agent, such as querying a database.",
-            checklist:["Agent has at least one working tool call, not just chat","Verified the tool call actually does the right thing, not just runs"]
-          }
-        ]
-      },
-      {
-        id:"sdk", title:"Agent Frameworks & SDKs",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>A framework wraps the raw API-calling loop (format message → call API → handle tool calls → repeat) so you don't rewrite that loop every time. Running its quickstart first shows you exactly what that loop looks like before you build on top of it.</p>
-            </div>`,
-            why:"See what a framework automates before deciding you need it.",
-            outcomes:["Run a framework's own quickstart example"],
-            resources:[{name:"Claude Agent SDK docs", url:"https://docs.claude.com/en/api/agent-sdk/overview", note:"official"}],
-            project:"Run the Claude Agent SDK (or LangChain) quickstart example and read through what it's doing.",
-            checklist:["Ran a framework quickstart successfully"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>from claude_agent_sdk import query
-
-async for message in query(prompt="Check the lab database for samples below QC threshold"):
-    print(message)</code></pre>
-              <p>The SDK handles the tool-calling loop, conversation state, and streaming for you — compare this to the raw tool-use loop you wrote earlier to see exactly what it's replacing.</p>
-            </div>`,
-            why:"Rebuilding your own agent in a real SDK is where the framework's value becomes concrete.",
-            outcomes:["Rebuild a working agent using a real SDK/framework"],
-            resources:[
-              {name:"Claude Agent SDK docs", url:"https://docs.claude.com/en/api/agent-sdk/overview", note:"official"},
-              {name:"LangChain docs", url:"https://python.langchain.com/", note:"widely used alternative"}
-            ],
-            project:"Rebuild your RAG+tool agent using an SDK/framework instead of raw API calls.",
-            checklist:["Agent runs through a real SDK, not raw API calls","Can explain what the framework is doing that you weren't before"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <p>A multi-step agent needs to decide which of several tools to use and in what order — that decision-making is the model's job, your job is making sure each tool is narrow, well-described, and returns something the model can actually use in its next step. State/memory across steps is usually just the growing message history passed back into each call, not a separate database, until the conversation gets long enough that you need to summarize older turns.</p>
-            </div>`,
-            why:"Multi-step, multi-tool, stateful agents are where most real agent products actually live.",
-            outcomes:["Build a multi-step agent with more than one tool and some memory/state"],
-            resources:[{name:"Anthropic — Building Effective Agents (patterns)", url:"https://www.anthropic.com/research/building-effective-agents", note:"official"}],
-            project:"Extend your agent to a multi-step workflow with at least two tools and basic memory/state.",
-            checklist:["Agent uses 2+ tools in a single multi-step task","Agent retains relevant state/context across steps"]
-          }
-        ]
-      },
-      {
-        id:"eval", title:"Agent Evaluation & Deployment",
-        tiers:[
-          { key:"beginner", label:"Beginner", time:"3–5 days",
-            lesson:`<div class="lesson-content">
-              <p>Before any formal eval, just ask your agent 5 questions you already know the answer to, and read the responses critically — this catches the most obvious failures for free.</p>
-            </div>`,
-            why:"An agent nobody has checked is a demo, not a tool.",
-            outcomes:["Write a handful of manual test questions and check answers by eye"],
-            resources:[{name:"Anthropic docs", url:"https://docs.claude.com/", note:"starting point for eval design"}],
-            project:"Write 5 manual test questions for your agent and check the answers yourself.",
-            checklist:["Wrote and manually checked 5 test questions"]
-          },
-          { key:"intermediate", label:"Intermediate", time:"1 wk",
-            lesson:`<div class="lesson-content">
-              <pre><code>test_cases = [
-    {"q": "What's sample S04's concentration?", "expected": "42.3 ng/µL"},
-]
-passed = sum(agent_answers(tc["q"]) == tc["expected"] for tc in test_cases)
-print(f"{passed}/{len(test_cases)} passed")</code></pre>
-              <p>A pass rate you track over time is what tells you whether a prompt change actually helped or just felt like it helped.</p>
-            </div>`,
-            why:"A gut feeling about agent quality doesn't survive the agent changing.",
-            outcomes:["Write a structured test set and measure pass rate systematically"],
-            resources:[{name:"Anthropic docs — building evals", url:"https://docs.claude.com/", note:"starting point"}],
-            project:"Write 10 test cases for your agent with known correct answers, and measure the pass rate.",
-            checklist:["Have a written test set with known correct answers","Measured and recorded an actual pass rate"]
-          },
-          { key:"advanced", label:"Advanced", time:"1–2 wks",
-            lesson:`<div class="lesson-content">
-              <pre><code>import streamlit as st
-question = st.text_input("Ask the lab agent:")
-if question:
-    st.write(run_agent(question))</code></pre>
-              <p><code>streamlit run app.py</code> locally, then Streamlit Community Cloud or a small VM to make it reachable by a URL. A guardrail is just a check before or after the model call — e.g. refusing to run a tool call outside an allowed table list.</p>
-            </div>`,
-            why:"This is what makes an agent trustworthy enough to hand to someone else.",
-            outcomes:["Deploy the agent as an app someone else can use","Add basic guardrails/monitoring"],
-            resources:[{name:"Streamlit docs", url:"https://docs.streamlit.io/", note:"deploy an app"}],
-            project:"Deploy your agent as a simple app (Streamlit or FastAPI) and have someone else actually use it.",
-            checklist:["Agent is deployed and reachable without your laptop running","Someone other than you successfully ran it unassisted"]
-          }
-        ]
-      }
-    ]
-  },
-  {
-    id:"career", title:"Portfolio & Career Transition",
-    blurb:"Turn real work from the tracks above into something a hiring manager can evaluate in five minutes. Come back to these once you have at least one finished project per area you're targeting.",
-    topics:[
-      {
-        id:"portfolio", title:"Hybrid Portfolio Capstones",
-        tiers:[
-          { key:"default", label:"Capstone",
-            lesson:`<div class="lesson-content">
-              <p>A good case study answers three things in under a page: what problem were you solving, what did you try, and what would you do differently next time — that's what turns a code dump into something a reviewer trusts.</p>
-            </div>`,
-            why:"Three strong, finished repos beat ten half-finished ones — this is the proof-of-work for a bioinformatics-to-data/AI transition.",
-            outcomes:["Three complete, documented, public repos spanning pipelines, data engineering, and AI","Each with a short written case study of the problem and decisions made"],
-            resources:[],
-            project:"Publish 3 GitHub repos: (1) a Nextflow bioinformatics pipeline, (2) a data-engineering ETL + dashboard, (3) an AI agent project — each with a README, basic tests, and a short write-up.",
-            checklist:["Pipeline repo is public with a working README","Data-engineering repo is public with a working README","Agent repo is public with a working README","Each repo has a short case-study write-up, not just code"]
-          }
-        ]
-      },
-      {
-        id:"position", title:"Positioning & Job Search",
-        tiers:[
-          { key:"default", label:"Ongoing",
-            lesson:`<div class="lesson-content">
-              <p>Recruiters and ATS systems pattern-match on keywords from the job posting — if a posting says "ETL" and your resume says "data pipeline," use their word too, not just a synonym you prefer.</p>
-            </div>`,
-            why:"A hybrid skillset only helps if the resume and search actually reflect it — otherwise you're still read as 'just bioinformatics.'",
-            outcomes:["Resume/LinkedIn language that bridges both worlds","A concrete, gap-aware list of target roles"],
-            resources:[{name:"O*NET OnLine", url:"https://www.onetonline.org/", note:"research real job requirements"}],
-            project:"Rewrite your resume and LinkedIn to bridge 'bioinformatics' and 'data/AI' keywords, then identify 10 target postings and map your remaining gaps.",
-            checklist:["Resume names at least one project from each capstone area","Identified 10 real target postings","Wrote down the specific gaps those postings reveal"]
-          }
-        ]
-      }
-    ]
-  }
-];
-
-const STORE_KEY = "s2s_progress_v2";
-
-function loadState(){
-  try{
-    const raw = localStorage.getItem(STORE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  }catch(e){ return {}; }
-}
-function saveState(state){
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
-}
-
-let state = loadState();
-
-function topicState(topicId, defaultTier){
-  if(!state[topicId]) state[topicId] = { active: defaultTier, checks:{} };
-  if(!state[topicId].checks) state[topicId].checks = {};
-  return state[topicId];
-}
-
-function tierCounts(topic, tierKey){
-  const tier = topic.tiers.find(t => t.key === tierKey);
-  if(!tier) return {done:0, total:0};
-  const ts = topicState(topic.id, topic.tiers[0].key);
-  const checks = ts.checks[tierKey] || {};
-  let done = 0;
-  tier.checklist.forEach((_, idx) => { if(checks[idx]) done++; });
-  return {done, total: tier.checklist.length};
-}
-
-function esc(s){
-  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function renderTierPanel(topic, tier){
-  const resourcesHtml = tier.resources && tier.resources.length
-    ? '<h4>Resources</h4><ul class="resources">' + tier.resources.map(r =>
-        '<li><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.name)+'</a> <span>— '+esc(r.note)+'</span></li>'
-      ).join('') + '</ul>'
-    : '';
-  return (
-    (tier.lesson ? '<h4>Lesson</h4>'+tier.lesson : '')+
-    '<h4>Why it matters</h4><p>'+esc(tier.why)+'</p>'+
-    '<h4>Outcomes</h4><ul class="outcomes">'+tier.outcomes.map(o=>'<li>'+esc(o)+'</li>').join('')+'</ul>'+
-    resourcesHtml+
-    '<h4>Hands-on project</h4><div class="project-box">'+esc(tier.project)+'</div>'+
-    '<h4>Checklist</h4><ul class="checklist">'+
-      tier.checklist.map((item, idx) =>
-        '<li><input type="checkbox" id="chk-'+topic.id+'-'+tier.key+'-'+idx+'" data-topic="'+topic.id+'" data-tier="'+tier.key+'" data-idx="'+idx+'"><label for="chk-'+topic.id+'-'+tier.key+'-'+idx+'">'+esc(item)+'</label></li>'
-      ).join('') +
-    '</ul>'
-  );
-}
-
-function buildPage(){
-  const tracksEl = document.getElementById('tracks');
-  const chipsEl = document.getElementById('track-chips');
-  tracksEl.innerHTML = '';
-  chipsEl.innerHTML = '';
-
-  TRACKS.forEach(track => {
-    const chip = document.createElement('a');
-    chip.className = 'seg';
-    chip.href = '#track-' + track.id;
-    chip.textContent = track.title;
-    chipsEl.appendChild(chip);
-
-    const section = document.createElement('section');
-    section.className = 'track';
-    section.id = 'track-' + track.id;
-
-    const head = document.createElement('div');
-    head.className = 'track-head';
-    head.innerHTML = '<h2>'+esc(track.title)+'</h2><p class="track-blurb">'+esc(track.blurb)+'</p>';
-    section.appendChild(head);
-
-    const grid = document.createElement('div');
-    grid.className = 'topicgrid';
-
-    track.topics.forEach(topic => {
-      const defaultTier = topic.tiers[0].key;
-      const ts = topicState(topic.id, defaultTier);
-
-      const det = document.createElement('details');
-      det.className = 'topic';
-
-      const summary = document.createElement('summary');
-      summary.innerHTML =
-        '<div class="topic-top"><span class="topic-title">'+esc(topic.title)+'</span><span class="topic-pct" data-topic-pct="'+topic.id+'">0%</span></div>'+
-        '<div class="mini-bar"><div class="mini-fill" data-topic-bar="'+topic.id+'" style="width:0%"></div></div>';
-      det.appendChild(summary);
-
-      const body = document.createElement('div');
-      body.className = 'topic-body';
-
-      if(topic.tiers.length > 1){
-        const tabs = document.createElement('div');
-        tabs.className = 'tier-tabs';
-        tabs.setAttribute('role','tablist');
-        topic.tiers.forEach(tier => {
-          const tab = document.createElement('button');
-          tab.type = 'button';
-          tab.className = 'tier-tab';
-          tab.dataset.topic = topic.id;
-          tab.dataset.tier = tier.key;
-          tab.setAttribute('aria-selected', String(ts.active === tier.key));
-          tab.innerHTML = '<span class="dot"></span>'+esc(tier.label);
-          tabs.appendChild(tab);
-        });
-        body.appendChild(tabs);
-      }
-
-      topic.tiers.forEach(tier => {
-        const panel = document.createElement('div');
-        panel.className = 'tier-panel';
-        panel.dataset.topic = topic.id;
-        panel.dataset.tier = tier.key;
-        panel.hidden = ts.active !== tier.key;
-        panel.innerHTML = renderTierPanel(topic, tier);
-        body.appendChild(panel);
-      });
-
-      det.appendChild(body);
-      grid.appendChild(det);
-    });
-
-    section.appendChild(grid);
-    tracksEl.appendChild(section);
-  });
-
-  tracksEl.querySelectorAll('.tier-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const topicId = tab.dataset.topic;
-      const tierKey = tab.dataset.tier;
-      const ts = topicState(topicId, tierKey);
-      ts.active = tierKey;
-      saveState(state);
-
-      const container = tab.closest('.topic-body');
-      container.querySelectorAll('.tier-tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
-      container.querySelectorAll('.tier-panel').forEach(p => { p.hidden = p.dataset.tier !== tierKey; });
-      recompute();
-    });
-  });
-
-  tracksEl.querySelectorAll('.checklist input[type=checkbox]').forEach(cb => {
-    cb.addEventListener('change', () => {
-      const topicId = cb.getAttribute('data-topic');
-      const tierKey = cb.getAttribute('data-tier');
-      const idx = cb.getAttribute('data-idx');
-      const ts = topicState(topicId, tierKey);
-      if(!ts.checks[tierKey]) ts.checks[tierKey] = {};
-      ts.checks[tierKey][idx] = cb.checked;
-      saveState(state);
-      recompute();
-    });
-  });
-}
-
-function applyChecksToInputs(){
-  document.querySelectorAll('.checklist input[type=checkbox]').forEach(cb => {
-    const topicId = cb.getAttribute('data-topic');
-    const tierKey = cb.getAttribute('data-tier');
-    const idx = cb.getAttribute('data-idx');
-    const ts = topicState(topicId, tierKey);
-    const checked = !!(ts.checks[tierKey] && ts.checks[tierKey][idx]);
-    cb.checked = checked;
-    const label = cb.nextElementSibling;
-    if(label) label.classList.toggle('done', checked);
-  });
-}
-
-function findTopic(topicId){
-  for(const track of TRACKS){
-    const t = track.topics.find(x => x.id === topicId);
-    if(t) return t;
-  }
-  return null;
-}
-
-function recompute(){
-  applyChecksToInputs();
-  let grandDone = 0, grandTotal = 0;
-
-  TRACKS.forEach(track => {
-    track.topics.forEach(topic => {
-      const ts = topicState(topic.id, topic.tiers[0].key);
-      const activeTier = ts.active;
-      const activeCounts = tierCounts(topic, activeTier);
-      grandDone += activeCounts.done;
-      grandTotal += activeCounts.total;
-
-      const pctEl = document.querySelector('[data-topic-pct="'+topic.id+'"]');
-      const pct = activeCounts.total ? Math.round(activeCounts.done/activeCounts.total*100) : 0;
-      if(pctEl) pctEl.textContent = pct + '%';
-      const barEl = document.querySelector('[data-topic-bar="'+topic.id+'"]');
-      if(barEl) barEl.style.width = pct + '%';
-
-      topic.tiers.forEach(tier => {
-        const c = tierCounts(topic, tier.key);
-        const tab = document.querySelector('.tier-tab[data-topic="'+topic.id+'"][data-tier="'+tier.key+'"]');
-        if(tab) tab.dataset.complete = String(c.total > 0 && c.done === c.total);
-      });
-    });
-  });
-
-  const overallPct = grandTotal ? Math.round(grandDone/grandTotal*100) : 0;
-  document.getElementById('overall-num').textContent = overallPct + '%';
-  document.getElementById('overall-bar').style.width = overallPct + '%';
-}
-
-function showModal(title, text){
-  document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-text').value = text;
-  document.getElementById('modal').hidden = false;
-}
-
-document.getElementById('btn-backup').addEventListener('click', () => {
-  showModal('Backup — copy this and save it somewhere safe', JSON.stringify(state, null, 2));
-});
-document.getElementById('btn-download').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'sequence-to-system-progress.json';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-});
-document.getElementById('modal-close').addEventListener('click', () => {
-  document.getElementById('modal').hidden = true;
-});
-document.getElementById('modal-copy').addEventListener('click', async () => {
-  const ta = document.getElementById('modal-text');
-  ta.select();
-  try{ await navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); }
-});
-document.getElementById('btn-reset').addEventListener('click', () => {
-  if(confirm('Reset all progress? This cannot be undone.')){
-    state = {};
-    saveState(state);
-    buildPage();
-    recompute();
-  }
-});
-document.getElementById('import-file').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if(!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try{
-      const parsed = JSON.parse(reader.result);
-      state = parsed;
-      saveState(state);
-      buildPage();
-      recompute();
-      alert('Backup loaded.');
-    }catch(err){
-      alert('That file could not be read as a valid backup.');
-    }
-  };
-  reader.readAsText(file);
-});
-
-buildPage();
-recompute();
-</script>
+<script src="content/tracks.js"></script>
+<script src="content/terminal.js"></script>
+<script src="content/python.js"></script>
+<script src="content/git.js"></script>
+<script src="content/env.js"></script>
+<script src="content/testing.js"></script>
+<script src="content/cicd.js"></script>
+<script src="content/nextflow.js"></script>
+<script src="content/containers.js"></script>
+<script src="content/hpc.js"></script>
+<script src="content/pandas.js"></script>
+<script src="content/sql.js"></script>
+<script src="content/viz.js"></script>
+<script src="content/stats.js"></script>
+<script src="content/ml.js"></script>
+<script src="content/etl.js"></script>
+<script src="content/model.js"></script>
+<script src="content/cloud.js"></script>
+<script src="content/ai-data.js"></script>
+<script src="content/llm-api.js"></script>
+<script src="content/rag.js"></script>
+<script src="content/sdk.js"></script>
+<script src="content/eval.js"></script>
+<script src="content/career.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
