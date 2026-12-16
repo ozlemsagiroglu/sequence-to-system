@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sequence to System</title>
+<style>
+  :root{
+    --bg:#f6f7f6;
+    --surface:#ffffff;
+    --surface-2:#eef1ef;
+    --border:#d8dfdc;
+    --text:#131715;
+    --text-dim:#52605a;
+    --accent:#0f8f82;
+    --accent-ink:#ffffff;
+    --accent-2:#c46a1f;
+    --good:#1f8a4c;
+    --warn:#b4791a;
+    --font-sans:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0e1412;
+      --surface:#161d1a;
+      --surface-2:#1d2622;
+      --border:#2b3833;
+      --text:#eaf1ee;
+      --text-dim:#9bb0a8;
+      --accent:#35c9b8;
+      --accent-ink:#06221e;
+      --accent-2:#e2954d;
+      --good:#4fcf85;
+      --warn:#e0b24f;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e1412;
+    --surface:#161d1a;
+    --surface-2:#1d2622;
+    --border:#2b3833;
+    --text:#eaf1ee;
+    --text-dim:#9bb0a8;
+    --accent:#35c9b8;
+    --accent-ink:#06221e;
+    --accent-2:#e2954d;
+    --good:#4fcf85;
+    --warn:#e0b24f;
+  }
+
+  body{background:var(--bg);color:var(--text);font-family:var(--font-sans);line-height:1.5;padding-inline:16px;}
+  *{box-sizing:border-box;}
+  a{color:var(--accent);}
+  .wrap{max-width:860px;margin:0 auto;padding-block:28px 60px;}
+
+  .hero{margin-bottom:22px;}
+  .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 8px;}
+  h1{font-size:clamp(28px,5vw,40px);margin:0 0 10px;text-wrap:balance;font-weight:700;}
+  .sub{color:var(--text-dim);max-width:62ch;margin:0 0 18px;}
+
+  .progress-shell{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+  .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .progress-num{font-family:var(--font-mono);font-size:28px;font-variant-numeric:tabular-nums;min-width:4ch;}
+  .progress-label{color:var(--text-dim);font-size:13px;}
+  .bar-track{flex:1;min-width:140px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;}
+  .bar-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .25s ease;}
+  .segments{display:flex;gap:4px;flex-wrap:wrap;}
+  .seg{font-family:var(--font-mono);font-size:11px;padding:4px 8px;border-radius:7px;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);text-decoration:none;cursor:pointer;white-space:nowrap;}
+  .seg b{color:var(--text);font-weight:600;}
+
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  button.btn, label.btn{font-family:var(--font-mono);font-size:12px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;}
+  button.btn:hover, label.btn:hover{border-color:var(--accent);}
+  input[type=file]{display:none;}
+
+  .rules{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent-2);border-radius:10px;padding:16px 18px;margin:22px 0;}
+  .rules h2{font-size:15px;margin:0 0 10px;font-family:var(--font-mono);letter-spacing:.02em;}
+  .rules ol{margin:0;padding-left:20px;color:var(--text-dim);}
+  .rules li{margin-bottom:6px;}
+  .rules li b{color:var(--text);}
+
+  .phase{margin-top:38px;scroll-margin-top:16px;}
+  .phase-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;}
+  .phase-head h2{font-size:21px;margin:0;}
+  .phase-num{font-family:var(--font-mono);color:var(--accent);margin-right:8px;}
+  .phase-pct{font-family:var(--font-mono);font-size:13px;color:var(--text-dim);font-variant-numeric:tabular-nums;}
+  .phase-blurb{color:var(--text-dim);max-width:64ch;margin:0 0 16px;font-size:14px;}
+
+  .modgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media (max-width:640px){.modgrid{grid-template-columns:1fr;}}
+
+  details.mod{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0;}
+  details.mod[open]{border-color:var(--accent);}
+  details.mod > summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;flex-direction:column;gap:8px;}
+  details.mod > summary::-webkit-details-marker{display:none;}
+  .mod-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+  .mod-title{font-weight:600;font-size:15px;}
+  .mod-pct{font-family:var(--font-mono);font-size:12px;color:var(--text-dim);white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .mod-meta{display:flex;gap:6px;flex-wrap:wrap;}
+  .badge{font-family:var(--font-mono);font-size:10.5px;padding:3px 7px;border-radius:6px;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--border);}
+  .mini-bar{height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden;}
+  .mini-fill{height:100%;background:var(--accent);border-radius:99px;}
+
+  .mod-body{padding:0 16px 16px;border-top:1px solid var(--border);}
+  .mod-body h4{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin:14px 0 6px;font-family:var(--font-mono);font-weight:500;}
+  .mod-body p{margin:4px 0;font-size:13.5px;color:var(--text-dim);}
+  .outcomes{margin:0;padding-left:18px;font-size:13.5px;}
+  .outcomes li{margin-bottom:3px;}
+  .resources{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;}
+  .resources li{font-size:13.5px;}
+  .resources a{font-weight:600;text-decoration:none;}
+  .resources a:hover{text-decoration:underline;}
+  .resources span{color:var(--text-dim);}
+  .project-box{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:13.5px;}
+  .checklist{list-style:none;margin:0;padding:0;}
+  .checklist li{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:4px 0;}
+  .checklist input{margin-top:3px;accent-color:var(--accent);}
+  .checklist label.done{color:var(--text-dim);text-decoration:line-through;}
+
+  footer{margin-top:50px;padding-top:18px;border-top:1px solid var(--border);color:var(--text-dim);font-size:12.5px;}
+
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;max-width:520px;width:100%;}
+  .modal h3{margin:0 0 10px;font-size:15px;}
+  .modal textarea{width:100%;height:160px;font-family:var(--font-mono);font-size:12px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
+  [hidden]{display:none!important;}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="hero">
+    <p class="eyebrow">Career growth pack · self-paced</p>
+    <h1>Sequence to System</h1>
+    <p class="sub">A gradual, AI-independent path from bench bioinformatics into pipeline engineering, data analysis, data engineering, and AI agent building — built for ~3–5 hours a week.</p>
+
+    <div class="progress-shell">
+      <div class="progress-row">
+        <span class="progress-num" id="overall-num">0%</span>
+        <div>
+          <div class="progress-label">Overall progress</div>
+          <div class="bar-track" style="margin-top:4px;"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="segments" id="phase-chips"></div>
+      <div class="toolbar">
+        <button class="btn" id="btn-download">Download backup</button>
+        <button class="btn" id="btn-backup">Copy backup</button>
+        <label class="btn" for="import-file">Load backup</label>
+        <input type="file" id="import-file" accept="application/json">
+        <button class="btn" id="btn-reset">Reset progress</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <h2>AI-INDEPENDENCE RULES</h2>
+    <ol>
+      <li><b>Write the first draft yourself.</b> For every exercise below, attempt it cold — no autocomplete, no chat assistant — before looking anything up.</li>
+      <li><b>Use AI only to review, after.</b> Once your own attempt runs (or fails), you can ask an assistant to critique or explain — never to generate the first version during a practice module.</li>
+      <li><b>Prefer official docs and books over AI summaries</b> while you're still building the base skill. Ask the "why" question to a human-written doc first.</li>
+      <li><b>Time-box the struggle.</b> 25–30 minutes stuck on your own is useful; 2 hours stuck is a sign to read the docs, not to generate an answer.</li>
+      <li><b>Every project ships to GitHub</b>, even the small ones. A repo you can explain beats a tutorial you finished.</li>
+    </ol>
+  </div>
+
+  <div id="phases"></div>
+
+  <footer>
+    Progress is stored only in this browser (localStorage) — it won't sync across devices. Use <b>Copy backup</b> after a session and paste the text into a note; use <b>Load backup</b> to restore it later or on another device.
+  </footer>
+</div>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal">
+    <h3 id="modal-title">Backup</h3>
+    <textarea id="modal-text" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="modal-copy">Copy to clipboard</button>
+      <button class="btn" id="modal-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PHASES = [
+  {
+    id:"setup", title:"Environment & Tooling Setup",
+    blurb:"Get your machine and workflow set up properly once, so friction never becomes the excuse to skip practice.",
+    modules:[
+      {
+        id:"env-setup", title:"Development Environment Setup", time:"1 wk", level:"Beginner",
+        why:"A messy or missing setup is the #1 reason self-paced learning stalls before it even starts.",
+        outcomes:["Install and configure a real code editor (VS Code) with useful extensions","Set up conda/mamba for environment management","Configure your shell profile (.bashrc/.zshrc) sensibly","Know where your PATH and installed tools actually live"],
+        resources:[
+          {name:"VS Code docs", url:"https://code.visualstudio.com/docs", note:"editor setup"},
+          {name:"Miniforge (conda/mamba)", url:"https://github.com/conda-forge/miniforge", note:"environment manager"}
+        ],
+        project:"Set up a clean conda environment for bioinformatics work (e.g. samtools, biopython, pandas) and a VS Code workspace with Python + Remote-SSH extensions configured.",
+        checklist:["Installed and configured VS Code with at least 2 useful extensions","Created a working conda/mamba environment from scratch","Can explain what's in your shell profile and why it's there","Connected VS Code to a remote server over SSH"]
+      }
+    ]
+  },
+  {
+    id:"foundations", title:"Foundations — AI-Independent Coding",
+    blurb:"Before any pipeline or agent work, get fluent enough in the terminal and Python that you don't need AI to write basic logic for you.",
+    modules:[
+      {
+        id:"term", title:"Terminal & Shell Scripting", time:"3–4 wks", level:"Beginner",
+        why:"Every pipeline, HPC job, and remote server starts at a shell prompt. This is the one skill nothing else substitutes for.",
+        outcomes:["Navigate, chain commands with pipes/redirection","Write a bash script with variables, loops, conditionals","Use grep/sed/awk to transform text and logs","Manage remote work over ssh/tmux"],
+        resources:[
+          {name:"MIT — The Missing Semester", url:"https://missing.csail.mit.edu/", note:"shell, scripting, tools"},
+          {name:"The Linux Command Line (book, free)", url:"https://linuxcommand.org/tlcl.php", note:"reference depth"},
+          {name:"explainshell.com", url:"https://explainshell.com/", note:"decode commands yourself"}
+        ],
+        project:"Write a bash script that scans a folder of FASTQ/CSV files, renames them by sample ID parsed from the filename, and logs a summary table — using only grep/sed/awk/loops.",
+        checklist:["Can chain 3+ commands with pipes from memory","Wrote a script with a for-loop and a conditional","Used grep+awk together to extract a column of interest","Completed the renaming project end-to-end solo"]
+      },
+      {
+        id:"py1", title:"Python Programming Fundamentals", time:"4–5 wks", level:"Beginner",
+        why:"Python is the shared language across pipelines, data analysis, and agent code — this is the trunk the other branches grow from.",
+        outcomes:["Core syntax: data structures, functions, control flow","Comfortable with file I/O and error handling","Use argparse to build a real CLI tool","Set up virtual environments (venv/conda) without guessing"],
+        resources:[
+          {name:"Automate the Boring Stuff", url:"https://automatetheboringstuff.com/", note:"practical, free"},
+          {name:"Official Python Tutorial", url:"https://docs.python.org/3/tutorial/", note:"canonical reference"},
+          {name:"Exercism — Python track", url:"https://exercism.org/tracks/python", note:"solo practice + mentoring, not AI"}
+        ],
+        project:"Build a CLI tool (argparse) that reads a FASTA file and reports length + GC% per sequence, with flags for sorting and output format.",
+        checklist:["Solved 10+ Exercism exercises without AI help","Comfortable with try/except and file handling","Built the CLI tool and it runs on the project's own test data","Can explain every line of your own script out loud"]
+      },
+      {
+        id:"py2", title:"Python for Bioinformatics", time:"3 wks", level:"Intermediate",
+        why:"Bridges general Python into the file formats and idioms your current field actually uses day to day.",
+        outcomes:["Parse FASTA/FASTQ/VCF with Biopython","Work with sequence objects and basic alignments","Read/write tabular bio data cleanly"],
+        resources:[
+          {name:"Biopython Tutorial & Cookbook", url:"https://biopython.org/docs/latest/Tutorial/", note:"official"},
+          {name:"Rosalind.info", url:"https://rosalind.info/problems/list-view/", note:"bioinformatics coding problems — solve solo"}
+        ],
+        project:"Solve 10 Rosalind problems on your own before checking any discussion thread or solution.",
+        checklist:["Parsed a real FASTA/VCF file with Biopython","Solved 10 Rosalind problems unaided","Wrote a small script combining Biopython + your own logic"]
+      },
+      {
+        id:"git", title:"Git & GitHub", time:"2 wks", level:"Beginner",
+        why:"Every project after this module should live in a repo — it's also the first thing a hiring manager checks.",
+        outcomes:["Local workflow: commit, branch, merge, resolve conflicts","Push/pull with a remote, open a pull request","Write a README that explains what and why"],
+        resources:[
+          {name:"Pro Git (book, free)", url:"https://git-scm.com/book/en/v2", note:"full depth"},
+          {name:"GitHub Skills", url:"https://skills.github.com/", note:"interactive, hands-on"}
+        ],
+        project:"Turn your last 3 analysis scripts into one versioned GitHub repo with a real README and one feature branch merged via PR.",
+        checklist:["Comfortable with commit/branch/merge from the terminal","Resolved a merge conflict without panicking","Published a repo with a README someone else could follow"]
+      }
+    ]
+  },
+  {
+    id:"softeng", title:"Software Engineering Practices",
+    blurb:"The habits that separate a script that worked once from code you can trust and hand to someone else.",
+    modules:[
+      {
+        id:"testing", title:"Testing & Code Quality", time:"2–3 wks", level:"Intermediate",
+        why:"Untested code is just a guess that happened to work on your last run.",
+        outcomes:["Write unit tests with pytest","Use a linter/formatter (ruff/black) instead of manual style policing","Read and act on a traceback without panicking"],
+        resources:[
+          {name:"pytest docs", url:"https://docs.pytest.org/en/stable/", note:"official"},
+          {name:"Real Python — Testing", url:"https://realpython.com/python-testing/", note:"practical guide"}
+        ],
+        project:"Add a pytest suite to one of your earlier scripts (e.g. the FASTA GC-content CLI) covering at least 3 edge cases.",
+        checklist:["Wrote a test that fails before a fix and passes after","Used a linter/formatter as part of your normal workflow, not a one-off","Found a real bug through a test you wrote, not by accident"]
+      },
+      {
+        id:"cicd", title:"CI/CD Basics", time:"1–2 wks", level:"Intermediate",
+        why:"Automation that checks your code on every push catches mistakes before they reach a pipeline run or a collaborator.",
+        outcomes:["Set up a GitHub Actions workflow that runs tests automatically","Understand what \"passing CI\" actually verifies"],
+        resources:[
+          {name:"GitHub Actions docs", url:"https://docs.github.com/en/actions", note:"official"}
+        ],
+        project:"Add a GitHub Actions workflow to one of your repos that runs your pytest suite on every push.",
+        checklist:["CI runs automatically on push, no manual trigger","Deliberately broke a test once to confirm CI actually catches it","A passing/failing status is visible on the repo"]
+      }
+    ]
+  },
+  {
+    id:"pipelines", title:"Pipeline & Workflow Engineering",
+    blurb:"Turn one-off analysis scripts into reproducible, shareable pipelines — the core bioinformatics-engineering skill.",
+    modules:[
+      {
+        id:"nf", title:"Nextflow Essentials (DSL2)", time:"4 wks", level:"Intermediate",
+        why:"Nextflow is the de facto standard for reproducible bioinformatics pipelines — fluency here is a direct resume line.",
+        outcomes:["Understand channels, processes, and modules","Write a multi-step DSL2 pipeline","Parameterize and configure runs (nextflow.config)"],
+        resources:[
+          {name:"nf-core training", url:"https://training.nextflow.io/", note:"the standard starting point"},
+          {name:"Nextflow docs", url:"https://www.nextflow.io/docs/latest/index.html", note:"reference"}
+        ],
+        project:"Convert one of your existing manual analysis steps into a 3-process Nextflow pipeline with its own config.",
+        checklist:["Wrote a process with explicit input/output channels","Chained 3+ processes into one working pipeline","Pipeline runs cleanly on a fresh sample without edits"]
+      },
+      {
+        id:"containers", title:"Containers & Reproducibility", time:"2–3 wks", level:"Intermediate",
+        why:"\"Works on my machine\" isn't good enough for pipelines other people — or future you — need to rerun.",
+        outcomes:["Build and run a Docker image for a tool","Manage tool versions with Conda/Bioconda","Attach containers/envs to Nextflow processes"],
+        resources:[
+          {name:"Docker Curriculum", url:"https://docker-curriculum.com/", note:"hands-on intro"},
+          {name:"Bioconda", url:"https://bioconda.github.io/", note:"bio-specific packages"}
+        ],
+        project:"Containerize your Nextflow pipeline's tools with a Dockerfile or per-process Conda env.yml.",
+        checklist:["Built a working Docker image from scratch","Pipeline runs identically via container and via conda env","Can explain why reproducibility mattered in a past real analysis"]
+      },
+      {
+        id:"hpc", title:"HPC & Cluster Computing", time:"2–3 wks", level:"Intermediate",
+        why:"Most real bioinformatics compute still runs on a shared cluster, not a laptop — this is table-stakes for the job, not optional.",
+        outcomes:["Submit and monitor jobs with SLURM (sbatch, squeue, job arrays)","Request resources sensibly instead of guessing","Run a Nextflow pipeline through a cluster executor"],
+        resources:[
+          {name:"SLURM Quick Start", url:"https://slurm.schedmd.com/quickstart.html", note:"official"},
+          {name:"Nextflow executors", url:"https://www.nextflow.io/docs/latest/executor.html", note:"connect Nextflow to SLURM/cluster"}
+        ],
+        project:"Run your Nextflow pipeline through a SLURM executor with a proper job array for multiple samples, instead of running each sample by hand.",
+        checklist:["Submitted and monitored a SLURM job without help","Used a job array for a multi-sample task","Nextflow pipeline runs via a cluster executor, not just locally"]
+      },
+      {
+        id:"capstone-pipe", title:"Capstone: A Real Pipeline", time:"3–4 wks", level:"Advanced",
+        why:"This is the portfolio piece that proves pipeline skills beyond tutorials.",
+        outcomes:["Design a pipeline end-to-end from raw data to results","Add basic tests/CI so it doesn't silently break"],
+        resources:[
+          {name:"nf-core pipelines (reference designs)", url:"https://nf-co.re/pipelines", note:"study structure, don't just copy"}
+        ],
+        project:"Build an nf-core-style pipeline for a real task (e.g. QC → trim → align → variant call, or QC → classify) with sample tests and a clear README.",
+        checklist:["Pipeline handles more than one sample correctly","Added at least one automated test or sanity check","README lets a stranger run it without asking you questions"]
+      }
+    ]
+  },
+  {
+    id:"analysis", title:"Data Analysis & Visualization",
+    blurb:"The transferable analyst skillset — this is what makes 'data analyst' and 'data scientist' job titles realistic, not just bioinformatics-adjacent.",
+    modules:[
+      {
+        id:"pandas", title:"pandas & NumPy", time:"3 wks", level:"Beginner",
+        why:"pandas is the shared vocabulary of nearly every data role outside pure engineering.",
+        outcomes:["Clean, filter, group, and merge real tabular data","Vectorize operations with NumPy instead of manual loops"],
+        resources:[
+          {name:"10 Minutes to pandas", url:"https://pandas.pydata.org/docs/user_guide/10min.html", note:"official quick-start"},
+          {name:"Kaggle — Pandas course", url:"https://www.kaggle.com/learn/pandas", note:"free, exercise-driven"}
+        ],
+        project:"Take a messy lab/sample metadata spreadsheet and write a pandas script that cleans it and outputs a summary report.",
+        checklist:["Solved a groupby+merge problem without looking up syntax twice","Replaced a manual loop with a vectorized NumPy operation","Shipped the metadata-cleaning script as a reusable function"]
+      },
+      {
+        id:"sql", title:"SQL for Analysts", time:"2–3 wks", level:"Beginner",
+        why:"Most real-world data lives in databases, not CSVs — SQL is non-negotiable for analyst and engineer roles alike.",
+        outcomes:["Write joins, aggregations, and subqueries confidently","Design a simple normalized schema"],
+        resources:[
+          {name:"SQLBolt", url:"https://sqlbolt.com/", note:"interactive basics"},
+          {name:"Mode SQL Tutorial", url:"https://mode.com/sql-tutorial/", note:"analyst-focused depth"}
+        ],
+        project:"Design a small SQLite schema for sample/experiment tracking and write 10 queries answering real questions about it.",
+        checklist:["Wrote a multi-table join from memory","Designed a schema with primary/foreign keys that made sense","All 10 practice queries run and return correct results"]
+      },
+      {
+        id:"viz", title:"Data Visualization", time:"2–3 wks", level:"Intermediate",
+        why:"Being able to show a finding clearly is often what separates 'did the analysis' from 'the analysis got used.'",
+        outcomes:["Choose the right chart for the question, not just the data type","Build an interactive dashboard, not just a static plot"],
+        resources:[
+          {name:"Fundamentals of Data Visualization — Claus Wilke", url:"https://clauswilke.com/dataviz/", note:"free online book"},
+          {name:"Plotly for Python", url:"https://plotly.com/python/", note:"interactive charts"}
+        ],
+        project:"Build an interactive dashboard (Plotly or Streamlit) over one of your own real datasets.",
+        checklist:["Can justify chart-type choice for 3 different question types","Built one interactive dashboard from real data","Got feedback on a chart from someone outside the project"]
+      },
+      {
+        id:"stats", title:"Statistics for Analysts", time:"3 wks", level:"Intermediate",
+        why:"Understanding what a test assumes is what keeps an analysis from quietly being wrong.",
+        outcomes:["Know when to use which test, and why","Can explain p-values, confidence intervals, effect size without hand-waving"],
+        resources:[
+          {name:"Seeing Theory", url:"https://seeing-theory.brown.edu/", note:"visual, intuition-first"},
+          {name:"StatQuest (YouTube)", url:"https://www.youtube.com/@statquest", note:"concept explanations"}
+        ],
+        project:"Redo one past analysis's statistical test completely from scratch, writing out the assumptions before running it.",
+        checklist:["Picked a test and justified it in writing, not by habit","Checked at least one assumption before trusting the result","Can explain the result to a non-statistician clearly"]
+      }
+    ]
+  },
+  {
+    id:"ml", title:"Machine Learning Fundamentals",
+    blurb:"The classical ML layer that sits between data analysis and AI agents — skipping it leaves a visible gap on a data-scientist-leaning resume.",
+    modules:[
+      {
+        id:"ml-basics", title:"Machine Learning Fundamentals (scikit-learn)", time:"3–4 wks", level:"Intermediate",
+        why:"Most real-world applied \"AI\" work is still classical ML — regression, classification, trees — not LLMs. This is the credibility layer underneath everything else.",
+        outcomes:["Train and evaluate a model with scikit-learn end-to-end","Understand train/validation/test splits and why they matter","Recognize overfitting and basic ways to address it"],
+        resources:[
+          {name:"scikit-learn — Getting Started", url:"https://scikit-learn.org/stable/getting_started.html", note:"official"},
+          {name:"Kaggle — Intro to Machine Learning", url:"https://www.kaggle.com/learn/intro-to-machine-learning", note:"free, exercise-driven"}
+        ],
+        project:"Train a classifier or regressor on a real dataset from your own field (e.g. predicting a phenotype from features) and report performance honestly, including failure cases.",
+        checklist:["Built a model with a proper train/test split, no leaked data","Can explain why your chosen metric fits the problem","Found at least one case where the model is wrong, and why"]
+      },
+      {
+        id:"feat-eng", title:"Feature Engineering & Model Evaluation", time:"2 wks", level:"Intermediate",
+        why:"A mediocre model with good features usually beats a fancy model with bad ones — and bad evaluation hides both.",
+        outcomes:["Engineer features from raw/messy data deliberately","Choose and justify the right evaluation metric per problem type","Recognize and avoid common data-leakage mistakes"],
+        resources:[
+          {name:"scikit-learn — Preprocessing", url:"https://scikit-learn.org/stable/modules/preprocessing.html", note:"official"}
+        ],
+        project:"Take the model from the previous module and improve it through feature engineering alone — document the before/after metric change.",
+        checklist:["Added at least 2 engineered features with a clear rationale","Re-evaluated with the same metric and documented the change","Checked for, and ruled out, data leakage"]
+      }
+    ]
+  },
+  {
+    id:"engineering", title:"Data Engineering Fundamentals",
+    blurb:"Move from analyzing data that's already clean to building the systems that make data usable in the first place — the data-engineer and AI-readiness skillset.",
+    modules:[
+      {
+        id:"etl", title:"ETL & Orchestration", time:"3 wks", level:"Intermediate",
+        why:"Real data pipelines run on a schedule and need to survive failure — this is the engineering half of 'pipeline.'",
+        outcomes:["Build an extract→transform→load flow","Schedule and monitor it instead of running it by hand"],
+        resources:[
+          {name:"Prefect docs", url:"https://docs.prefect.io/", note:"modern, Python-native"},
+          {name:"Apache Airflow tutorial", url:"https://airflow.apache.org/docs/apache-airflow/stable/tutorial/", note:"industry standard"}
+        ],
+        project:"Automate a 3-step ETL (extract raw files → clean/transform → load into SQLite) as a scheduled Prefect or Airflow flow.",
+        checklist:["Flow runs unattended on a schedule","Added basic failure handling/logging","Can explain the DAG to someone unfamiliar with the tool"]
+      },
+      {
+        id:"model", title:"Data Modeling & Warehousing", time:"2–3 wks", level:"Intermediate",
+        why:"How you shape data determines how fast and correctly it can be queried later — by you, an analyst, or an AI agent.",
+        outcomes:["Design a star schema for analytical queries","Understand the difference between OLTP and OLAP use cases"],
+        resources:[
+          {name:"BigQuery documentation", url:"https://cloud.google.com/bigquery/docs", note:"concrete warehouse example"}
+        ],
+        project:"Model a star schema for an experiment-results warehouse (fact table of results + dimension tables for samples, conditions, dates).",
+        checklist:["Drew the schema before writing any SQL","Schema supports at least 3 different analytical questions","Can explain fact vs. dimension tables to someone new"]
+      },
+      {
+        id:"cloud", title:"Cloud Fundamentals", time:"3 wks", level:"Beginner",
+        why:"Compute and storage increasingly live off your laptop — basic cloud fluency is now a baseline, not a specialty.",
+        outcomes:["Store and retrieve data from object storage (S3/GCS)","Run a job on a cloud VM without hand-holding"],
+        resources:[
+          {name:"AWS Skill Builder (free tier)", url:"https://skillbuilder.aws/", note:"structured, free courses"},
+          {name:"Google Cloud Skills Boost", url:"https://www.cloudskillsboost.google/", note:"alternative track"}
+        ],
+        project:"Move a small dataset and pipeline run to S3/GCS and execute the compute step on a free-tier VM.",
+        checklist:["Uploaded/downloaded data from cloud storage via CLI","Ran a real job on a cloud VM end-to-end","Understand roughly what this setup would cost at scale"]
+      },
+      {
+        id:"ai-data", title:"Preparing Datasets for AI/ML", time:"2–3 wks", level:"Intermediate",
+        why:"This is the hinge module: it's where bioinformatics data skills connect directly to AI-agent work.",
+        outcomes:["Clean and structure data for downstream ML/LLM use","Understand chunking and embeddings at a working level"],
+        resources:[
+          {name:"Hugging Face — Datasets docs", url:"https://huggingface.co/docs/datasets", note:"practical dataset prep"}
+        ],
+        project:"Take one of your own datasets (papers, protocols, or results), clean and chunk it, and package it as an embeddings-ready dataset.",
+        checklist:["Defined a clear cleaning/validation step, not ad-hoc fixes","Chunked text data with a documented, repeatable rule","Dataset is in a format a RAG pipeline could ingest directly"]
+      }
+    ]
+  },
+  {
+    id:"agents", title:"AI Agent Building",
+    blurb:"Go from using AI tools to building them — the piece that makes 'AI agent builder' a credible line on a resume, not a buzzword.",
+    modules:[
+      {
+        id:"llm-api", title:"LLM & API Fundamentals", time:"2 wks", level:"Intermediate",
+        why:"Before any framework, you need to know what's actually happening in a raw API call — frameworks hide this at your cost later.",
+        outcomes:["Call an LLM API directly with no framework","Understand tokens, context windows, and system prompts as engineering constraints"],
+        resources:[
+          {name:"Anthropic Cookbook", url:"https://github.com/anthropics/anthropic-cookbook", note:"worked examples"},
+          {name:"OpenAI API docs", url:"https://platform.openai.com/docs", note:"alternative provider for comparison"}
+        ],
+        project:"Build a CLI script that calls an LLM API directly to summarize your own lab notes or papers — no framework.",
+        checklist:["Made a raw API call and parsed the response yourself","Can explain what a system prompt actually changes","Script handles a bad/empty response without crashing"]
+      },
+      {
+        id:"rag", title:"RAG & Tool-Use Agents", time:"3–4 wks", level:"Advanced",
+        why:"Retrieval and tool-use are the two mechanisms behind almost every useful agent — everything else is wrapping.",
+        outcomes:["Build a retrieval-augmented pipeline over your own documents","Give an agent a tool it can call to take action"],
+        resources:[
+          {name:"Anthropic — Building Effective Agents", url:"https://www.anthropic.com/research/building-effective-agents", note:"design principles, not just code"},
+          {name:"LlamaIndex docs", url:"https://docs.llamaindex.ai/", note:"RAG-focused framework"}
+        ],
+        project:"Build a small RAG agent over your own papers/protocols folder, using the dataset you prepared in the AI/ML data-prep module.",
+        checklist:["Retrieval returns genuinely relevant chunks, checked by hand","Agent has at least one working tool call, not just chat","Tested it against questions you know the right answer to"]
+      },
+      {
+        id:"sdk", title:"Agent Frameworks & SDKs", time:"2–3 wks", level:"Advanced",
+        why:"Frameworks save time once you already understand what they're automating for you.",
+        outcomes:["Rebuild a working agent using a real SDK/framework","Add a second, domain-specific tool (e.g. a database query or a bio tool call)"],
+        resources:[
+          {name:"Claude Agent SDK docs", url:"https://docs.claude.com/en/api/agent-sdk/overview", note:"official SDK"},
+          {name:"LangChain docs", url:"https://python.langchain.com/", note:"widely used alternative"}
+        ],
+        project:"Rebuild your RAG agent with an SDK/framework and add a domain-specific tool, such as querying your experiment database.",
+        checklist:["Agent runs through a real SDK, not raw API calls","Added a second tool beyond retrieval","Can explain what the framework is doing that you weren't before"]
+      },
+      {
+        id:"eval", title:"Evaluation & Deployment", time:"2 wks", level:"Advanced",
+        why:"An agent nobody has tested is a demo, not a tool — this module is what makes it trustworthy enough to hand to someone else.",
+        outcomes:["Write a small test set and measure pass rate","Deploy an agent as something another person can actually open"],
+        resources:[
+          {name:"Anthropic — building evals (search \"evals\" in docs)", url:"https://docs.claude.com/", note:"starting point for eval design"}
+        ],
+        project:"Write 10 test cases for your agent, measure the pass rate, then deploy it as a simple local app (Streamlit or FastAPI).",
+        checklist:["Have a written test set with known correct answers","Measured and recorded a pass rate, not just a gut feel","Someone other than you successfully ran the deployed version"]
+      }
+    ]
+  },
+  {
+    id:"career", title:"Portfolio & Career Transition",
+    blurb:"Turn five phases of practice into something a hiring manager can actually evaluate in five minutes.",
+    modules:[
+      {
+        id:"portfolio", title:"Hybrid Portfolio Capstones", time:"4+ wks", level:"Advanced",
+        why:"Three strong, finished repos beat ten half-finished ones — this is the proof-of-work for a bioinformatics-to-data/AI transition.",
+        outcomes:["Three complete, documented, public repos spanning the three tracks","Each with a short written case study of the problem and decisions made"],
+        resources:[],
+        project:"Publish 3 GitHub repos: (1) a Nextflow bioinformatics pipeline, (2) a data-engineering ETL + dashboard, (3) an AI agent project — each with a README, basic tests, and a short write-up of the problem and your approach.",
+        checklist:["Pipeline repo is public with a working README","Data-engineering repo is public with a working README","Agent repo is public with a working README","Each repo has a short case-study write-up, not just code"]
+      },
+      {
+        id:"position", title:"Positioning & Job Search", time:"ongoing", level:"—",
+        why:"A hybrid skillset only helps if the resume and search actually reflect it — otherwise you're still being read as 'just bioinformatics.'",
+        outcomes:["Resume/LinkedIn language that bridges both worlds","A concrete, gap-aware list of target roles"],
+        resources:[
+          {name:"O*NET OnLine (role/skill research)", url:"https://www.onetonline.org/", note:"research real job requirements"}
+        ],
+        project:"Rewrite your resume and LinkedIn to bridge 'bioinformatics' and 'data/AI' keywords, then identify 10 target postings and map your remaining gaps against them.",
+        checklist:["Resume names at least one project from each of the 3 capstones","Identified 10 real target postings","Wrote down the specific gaps those postings reveal, not just general ones"]
+      }
+    ]
+  }
+];
+
+const STORE_KEY = "s2s_progress_v1";
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function saveState(state){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+let state = loadState();
+
+function isChecked(modId, idx){
+  return !!(state[modId] && state[modId][idx]);
+}
+
+function modCounts(mod){
+  const total = mod.checklist.length;
+  let done = 0;
+  for(let i=0;i<total;i++){ if(isChecked(mod.id,i)) done++; }
+  return {done, total};
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function buildPage(){
+  const phasesEl = document.getElementById('phases');
+  const chipsEl = document.getElementById('phase-chips');
+  phasesEl.innerHTML = '';
+  chipsEl.innerHTML = '';
+
+  PHASES.forEach((phase, pi) => {
+    const chip = document.createElement('a');
+    chip.className = 'seg';
+    chip.href = '#phase-' + phase.id;
+    chip.innerHTML = '<b>' + (pi+1) + '</b> ' + esc(phase.title.split(' — ')[0]);
+    chipsEl.appendChild(chip);
+
+    const section = document.createElement('section');
+    section.className = 'phase';
+    section.id = 'phase-' + phase.id;
+
+    const head = document.createElement('div');
+    head.className = 'phase-head';
+    head.innerHTML = '<h2><span class="phase-num">'+(pi+1)+'</span>'+esc(phase.title)+'</h2><span class="phase-pct" data-phase-pct="'+phase.id+'">0%</span>';
+    section.appendChild(head);
+
+    const blurb = document.createElement('p');
+    blurb.className = 'phase-blurb';
+    blurb.textContent = phase.blurb;
+    section.appendChild(blurb);
+
+    const grid = document.createElement('div');
+    grid.className = 'modgrid';
+
+    phase.modules.forEach(mod => {
+      const det = document.createElement('details');
+      det.className = 'mod';
+
+      const summary = document.createElement('summary');
+      const resourcesHtml = mod.resources.length
+        ? '<h4>Resources</h4><ul class="resources">' + mod.resources.map(r =>
+            '<li><a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.name)+'</a> <span>— '+esc(r.note)+'</span></li>'
+          ).join('') + '</ul>'
+        : '';
+
+      summary.innerHTML =
+        '<div class="mod-top"><span class="mod-title">'+esc(mod.title)+'</span><span class="mod-pct" data-mod-pct="'+mod.id+'">0/'+mod.checklist.length+'</span></div>'+
+        '<div class="mod-meta"><span class="badge">'+esc(mod.time)+'</span><span class="badge">'+esc(mod.level)+'</span></div>'+
+        '<div class="mini-bar"><div class="mini-fill" data-mod-bar="'+mod.id+'" style="width:0%"></div></div>';
+      det.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'mod-body';
+      body.innerHTML =
+        '<h4>Why it matters</h4><p>'+esc(mod.why)+'</p>'+
+        '<h4>Outcomes</h4><ul class="outcomes">'+mod.outcomes.map(o=>'<li>'+esc(o)+'</li>').join('')+'</ul>'+
+        resourcesHtml+
+        '<h4>Hands-on project</h4><div class="project-box">'+esc(mod.project)+'</div>'+
+        '<h4>Checklist</h4><ul class="checklist" data-checklist="'+mod.id+'">'+
+          mod.checklist.map((item, idx) =>
+            '<li><input type="checkbox" id="chk-'+mod.id+'-'+idx+'" data-mod="'+mod.id+'" data-idx="'+idx+'"><label for="chk-'+mod.id+'-'+idx+'">'+esc(item)+'</label></li>'
+          ).join('') +
+        '</ul>';
+      det.appendChild(body);
+
+      grid.appendChild(det);
+    });
+
+    section.appendChild(grid);
+    phasesEl.appendChild(section);
+  });
+
+  document.querySelectorAll('.checklist input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const modId = cb.getAttribute('data-mod');
+      const idx = cb.getAttribute('data-idx');
+      if(!state[modId]) state[modId] = {};
+      state[modId][idx] = cb.checked;
+      saveState(state);
+      recompute();
+    });
+  });
+}
+
+function applyStateToInputs(){
+  document.querySelectorAll('.checklist input[type=checkbox]').forEach(cb => {
+    const modId = cb.getAttribute('data-mod');
+    const idx = cb.getAttribute('data-idx');
+    const checked = isChecked(modId, idx);
+    cb.checked = checked;
+    const label = cb.nextElementSibling;
+    if(label) label.classList.toggle('done', checked);
+  });
+}
+
+function recompute(){
+  applyStateToInputs();
+  let grandDone = 0, grandTotal = 0;
+
+  PHASES.forEach(phase => {
+    let phaseDone = 0, phaseTotal = 0;
+    phase.modules.forEach(mod => {
+      const c = modCounts(mod);
+      phaseDone += c.done; phaseTotal += c.total;
+      grandDone += c.done; grandTotal += c.total;
+
+      const pctEl = document.querySelector('[data-mod-pct="'+mod.id+'"]');
+      if(pctEl) pctEl.textContent = c.done + '/' + c.total;
+      const barEl = document.querySelector('[data-mod-bar="'+mod.id+'"]');
+      if(barEl) barEl.style.width = (c.total ? (c.done/c.total*100) : 0) + '%';
+    });
+    const phasePctEl = document.querySelector('[data-phase-pct="'+phase.id+'"]');
+    if(phasePctEl) phasePctEl.textContent = (phaseTotal ? Math.round(phaseDone/phaseTotal*100) : 0) + '%';
+  });
+
+  const overallPct = grandTotal ? Math.round(grandDone/grandTotal*100) : 0;
+  document.getElementById('overall-num').textContent = overallPct + '%';
+  document.getElementById('overall-bar').style.width = overallPct + '%';
+}
+
+function showModal(title, text){
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-text').value = text;
+  document.getElementById('modal').hidden = false;
+}
+
+document.getElementById('btn-backup').addEventListener('click', () => {
+  showModal('Backup — copy this and save it somewhere safe', JSON.stringify(state, null, 2));
+});
+document.getElementById('btn-download').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sequence-to-system-progress.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('modal-close').addEventListener('click', () => {
+  document.getElementById('modal').hidden = true;
+});
+document.getElementById('modal-copy').addEventListener('click', async () => {
+  const ta = document.getElementById('modal-text');
+  ta.select();
+  try{ await navigator.clipboard.writeText(ta.value); }catch(e){ document.execCommand('copy'); }
+});
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if(confirm('Reset all progress? This cannot be undone.')){
+    state = {};
+    saveState(state);
+    recompute();
+  }
+});
+document.getElementById('import-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      state = parsed;
+      saveState(state);
+      recompute();
+      alert('Backup loaded.');
+    }catch(err){
+      alert('That file could not be read as a valid backup.');
+    }
+  };
+  reader.readAsText(file);
+});
+
+buildPage();
+recompute();
+</script>
+</body>
+</html>
