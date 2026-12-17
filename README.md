@@ -8,7 +8,7 @@ A free, self-paced course site for growing from bioinformatics into pipeline eng
 
 ## What's in it
 
-24 courses in 8 tracks: core tools (terminal, Git, Python, environments), software practice (testing, CI/CD), pipelines and compute (Nextflow, containers, HPC), data analysis (pandas, SQL, visualisation, statistics), machine learning, data engineering (ETL, data modelling, cloud, AI-ready datasets), AI agents (LLM APIs, RAG, building agents, evaluation) and career (portfolio, job search).
+26 courses in 9 tracks: core tools (terminal, Git, Python, environments), software practice (testing, CI/CD), pipelines and compute (Nextflow, containers, HPC), data analysis (pandas, SQL, visualisation, statistics), machine learning, data engineering (ETL, data modelling, cloud, AI-ready datasets), AI agents (LLM APIs, RAG, building agents, evaluation), AI-native work (working with AI coding agents, building AI skills) and career (portfolio, job search).
 
 The terminal and Git courses are the most detailed, because everything else depends on them: from setting up a terminal on Windows (WSL) to creating a GitHub repository and pushing to it on your own.
 
@@ -22,7 +22,7 @@ Every course has three levels: **Beginner, Intermediate and Advanced**. Each lev
 
 ## How to use it
 
-1. Open the site and pick a **goal** (pipeline engineer, data analyst, data engineer or AI agent builder), or browse all courses.
+1. Open the site and pick a **goal** (pipeline engineer, data analyst, data engineer, AI agent builder or future-ready professional), or browse all courses.
 2. Open a course. Choose your level; if you are unsure, use "Not sure which level?" to see what each level assumes.
 3. Read, type the examples yourself, do the exercises, build the project, and tick the checklist.
 

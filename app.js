@@ -18,7 +18,7 @@ const UI = {
     restored: "Progress restored.", badBackup: "That text is not a valid backup. Paste the whole thing, including the first { and last }.",
     eraseWarn: "This erases every tick, solved exercise and level choice in this browser.", erased: "All progress erased.",
     heroSub: "From bioinformatics to pipelines, data and AI agents",
-    heroLead: "24 independent courses with three levels each. Every level has a written lesson, many exercises with hints and solutions, a portfolio project, hand-picked videos, books and blogs, and a checklist. Pick a goal and start where your knowledge ends. Progress is saved automatically in this browser.",
+    heroLead: "{n} independent courses with three levels each. Every level has a written lesson, many exercises with hints and solutions, a portfolio project, hand-picked videos, books and blogs, and a checklist. Pick a goal and start where your knowledge ends. Progress is saved automatically in this browser.",
     startTerminal: "Start with the terminal", seeCourses: "See all courses",
     cont: "Continue where you left off", contBtn: "Continue",
     coursesEy: "Courses", coursesH: "What do you want to become?",
@@ -59,7 +59,7 @@ const UI = {
     restored: "İlerleme geri yüklendi.", badBackup: "Bu metin geçerli bir yedek değil. İlk { ve son } dahil tamamını yapıştır.",
     eraseWarn: "Bu, bu tarayıcıdaki tüm işaretleri, çözülen alıştırmaları ve seviye seçimlerini siler.", erased: "Tüm ilerleme silindi.",
     heroSub: "Biyoinformatikten pipeline'lara, veriye ve AI ajanlarına",
-    heroLead: "Her biri üç seviyeli 24 bağımsız kurs. Her seviyede yazılı bir ders, ipucu ve çözümlü çok sayıda alıştırma, portfolyo projesi, seçilmiş videolar, kitaplar ve bloglar ile bir kontrol listesi var. Bir hedef seç ve bilginin bittiği yerden başla. İlerlemen bu tarayıcıda otomatik kaydedilir.",
+    heroLead: "Her biri üç seviyeli {n} bağımsız kurs. Her seviyede yazılı bir ders, ipucu ve çözümlü çok sayıda alıştırma, portfolyo projesi, seçilmiş videolar, kitaplar ve bloglar ile bir kontrol listesi var. Bir hedef seç ve bilginin bittiği yerden başla. İlerlemen bu tarayıcıda otomatik kaydedilir.",
     startTerminal: "Terminalle başla", seeCourses: "Kursları gör",
     cont: "Kaldığın yerden devam et", contBtn: "Devam et",
     coursesEy: "Kurslar", coursesH: "Ne olmak istiyorsun?",
@@ -275,7 +275,7 @@ function side(cur) {
 function home() {
   const t = T(), p = pathObj();
   const last = st.last && S.topics[st.last] ? st.last : "";
-  let h = '<section class="hero"><h1>Sequence<br>to System</h1><p class="sub">' + t.heroSub + '</p><p class="lead">' + t.heroLead +
+  let h = '<section class="hero"><h1>Sequence<br>to System</h1><p class="sub">' + t.heroSub + '</p><p class="lead">' + t.heroLead.replace("{n}", allIds().length) +
     '</p><div class="actions"><a class="btn" href="#terminal">' + t.startTerminal + '</a><a class="btn ghost" href="#courses">' + t.seeCourses + "</a></div>";
   if (last) {
     const pr = prog(last);

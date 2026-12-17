@@ -11,6 +11,7 @@ window.S2S = {
     { id: "ml", title: { en: "Machine learning", tr: "Makine öğrenmesi" }, topics: ["ml-basics"] },
     { id: "engineering", title: { en: "Data engineering", tr: "Veri mühendisliği" }, topics: ["etl", "model", "cloud", "ai-data"] },
     { id: "agents", title: { en: "AI agents", tr: "AI ajanları" }, topics: ["llm-api", "rag", "sdk", "eval"] },
+    { id: "aiwork", title: { en: "AI-native work", tr: "Yapay zekâ ile çalışma" }, topics: ["ai-coding", "skills"] },
     { id: "career", title: { en: "Career", tr: "Kariyer" }, topics: ["portfolio", "position"] }
   ],
   paths: [
@@ -33,7 +34,12 @@ window.S2S = {
       title: { en: "AI agent builder", tr: "AI ajan geliştirici" },
       text: { en: "Prepare data for language models, then build, ground and evaluate agents that use tools.",
               tr: "Veriyi dil modellerine hazırla; araç kullanan ajanlar kur, kaynaklara dayandır ve değerlendir." },
-      topics: ["terminal", "git", "python", "llm-api", "ai-data", "rag", "sdk", "eval", "testing"] }
+      topics: ["terminal", "git", "python", "llm-api", "ai-data", "rag", "sdk", "skills", "eval", "testing"] },
+    { id: "future",
+      title: { en: "Future-ready professional", tr: "Geleceğe hazır profesyonel" },
+      text: { en: "Work alongside AI without losing your own skills: strong fundamentals, AI coding agents used with discipline, reusable AI skills you build and share, and a portfolio that shows it.",
+              tr: "Kendi becerilerini kaybetmeden yapay zekâyla birlikte çalış: sağlam temeller, disiplinle kullanılan AI kodlama ajanları, kendi yazıp paylaştığın AI skill'leri ve bunları gösteren bir portfolyo." },
+      topics: ["terminal", "git", "python", "ai-coding", "llm-api", "skills", "eval", "portfolio", "position"] }
   ],
   topics: {},
   trs: {},
