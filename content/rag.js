@@ -104,14 +104,56 @@ Look at the system prompt.
 @sol
 It should say it does not know. The instruction "If the chunks do not contain the answer, say you do not know" makes this much more likely; test it explicitly with several out-of-scope questions, because a confident made-up answer is the most harmful failure of a RAG system.
 
+@ex
+**Terminal.** Before indexing a folder §docs/§ of Markdown protocols, inspect it from the shell: how many files, how many words in total, which three files are largest, and how many headings each file has (headings are where your chunker splits).
+@hint
+§find ... | wc -l§, §cat ... | wc -w§, §wc -c ... | sort -n | tail§, and §grep -c '^#'§ which counts matching lines per file.
+@sol
+~~~bash
+find docs -name '*.md' | wc -l                    # number of files
+cat docs/*.md | wc -w                             # total words
+wc -c docs/*.md | sort -n | tail -4               # 3 largest (+ the "total" line)
+grep -c '^#' docs/*.md | sort -t: -k2,2n          # headings per file, fewest first
+~~~
+A file with thousands of words and zero headings will be cut purely by size; consider adding headings or a different splitter for it. Two minutes in the terminal often explains a bad retrieval result before you write any Python.
+
+@ex
+**Terminal.** Turn your QA script into a command-line tool, §python protocol_qa.py --k 4 --show-chunks "question"§, then answer every question in §questions.txt§ (one per line) with a shell loop and append the results to §answers.md§.
+@hint
+§argparse§ with a positional §question§, §--k§ (int) and §--show-chunks§ (§action="store_true"§). In Bash, §while IFS= read -r q; do ...; done < file§ reads a file line by line without mangling spaces or backslashes.
+@sol
+~~~python
+import argparse
+p = argparse.ArgumentParser()
+p.add_argument("question")
+p.add_argument("--k", type=int, default=4)
+p.add_argument("--show-chunks", action="store_true")
+a = p.parse_args()
+
+text, hits = answer(a.question, k=a.k)      # pass k through to search()
+print(f"## {a.question}\n\n{text}\n")
+if a.show_chunks:
+    for score, c in hits:
+        print(f"- {score:.3f} {c['source']} / {c['section']}")
+~~~
+~~~bash
+while IFS= read -r q; do
+  python protocol_qa.py --k 4 --show-chunks "$q" >> answers.md
+done < questions.txt
+~~~
+Quote §"$q"§: without the quotes a question with spaces would become many separate arguments.
+
 @project
 Build §protocol_qa.py§ over 5–10 of your lab's protocols or public SOPs (Markdown or text). It should chunk with metadata, embed locally, answer from the top 4 chunks with bracketed citations, and print the sources used. Write 10 questions with known answers and record how many it gets right and how many retrieval misses you see.
 
 @res course | Hugging Face: Semantic search with FAISS | https://huggingface.co/learn/llm-course/chapter5/6 | Embeddings and nearest-neighbour search step by step.
 @res docs | Sentence Transformers | https://sbert.net/ | Embedding models, usage and model choice.
 @res docs | Anthropic: Embeddings | https://platform.claude.com/docs/en/build-with-claude/embeddings | Why and how to pair Claude with an embedding provider.
-@res article | Anthropic: Contextual Retrieval | https://www.anthropic.com/news/contextual-retrieval | Clear explanation of chunking problems and a fix.
+@res blog | Anthropic: Contextual Retrieval | https://www.anthropic.com/news/contextual-retrieval | Clear explanation of chunking problems and a fix.
 @res practice | MTEB leaderboard | https://huggingface.co/spaces/mteb/leaderboard | Compare embedding models on retrieval benchmarks.
+@res video | Transformers, the tech behind LLMs (3Blue1Brown) | https://www.youtube.com/watch?v=wjZofJX0v4M | Visual explanation of how words become vectors.
+@res book | Hands-On Large Language Models (Alammar & Grootendorst) | https://www.llm-book.com/ | Chapters on semantic search and RAG with runnable code.
+@res blog | Embeddings: what they are and why they matter (Simon Willison) | https://simonwillison.net/2023/Oct/23/embeddings/ | Plain-language guide with command-line examples.
 
 @check I can explain index, retrieve and generate, and when RAG is the right choice
 @check I chunk on structure, with overlap and with metadata for citation
@@ -119,6 +161,8 @@ Build §protocol_qa.py§ over 5–10 of your lab's protocols or public SOPs (Mar
 @check My prompt makes the model answer only from the chunks and cite them
 @check I test out-of-scope questions and the system says it does not know
 @check I inspect retrieved chunks, not just final answers
+@check I inspect a document collection from the terminal before indexing it
+@check I run my QA script over a file of questions with a shell loop
 `,
 
 intermediate: String.raw`
@@ -243,6 +287,44 @@ Retrieval found the chunk; what happens next?
 @sol
 Generation can still fail: the right chunk is present but buried among distractors, the model combines chunks incorrectly, or it ignores them and answers from memory. Check faithfulness (is every claim supported by a cited chunk?) and try fewer, reranked chunks with citations enabled.
 
+@ex
+**Terminal.** Each evaluation run saved a file in §runs/§ such as §{"config": "hybrid", "k": 5, "recall@k": 0.86, "MRR": 0.71}§. Print one aligned table of all runs, best MRR first, using §jq§ and coreutils only.
+@hint
+§jq -r '[...] | @tsv'§ turns fields into tab-separated text. Keys with special characters need quotes: §."recall@k"§. §sort -t$'\t' -k3,3gr§ sorts on the third tab-separated column, numerically, descending; §column -t§ aligns.
+@sol
+~~~bash
+jq -r '[.config, ."recall@k", .MRR] | @tsv' runs/*.json \
+  | sort -t$'\t' -k3,3gr \
+  | column -t
+~~~
+Keeping one small JSON file per run (instead of numbers copied into a notebook) means you can always regenerate the comparison table, and Git shows exactly which change moved which number.
+
+@ex
+**Terminal.** Write §evaluate.py§ so that a configuration is chosen on the command line (§--config vector|bm25|hybrid|rerank§, §--qa qa.jsonl§, §-k 5§) and the scores are printed as one JSON line. Then produce all four run files with a single shell loop.
+@hint
+Keep a dictionary §CONFIGS§ that maps names to search functions. Print with §json.dumps§ so the output can be redirected straight into a file.
+@sol
+~~~python
+import argparse, json
+from qa import CONFIGS, load_qa, evaluate     # your functions from this lesson
+
+p = argparse.ArgumentParser(description="Score one retrieval configuration.")
+p.add_argument("--config", choices=sorted(CONFIGS), required=True)
+p.add_argument("--qa", default="qa.jsonl")
+p.add_argument("-k", type=int, default=5)
+a = p.parse_args()
+
+scores = evaluate(CONFIGS[a.config], load_qa(a.qa), k=a.k)
+print(json.dumps({"config": a.config, "k": a.k, **scores}))
+~~~
+~~~bash
+mkdir -p runs
+for c in vector bm25 hybrid rerank; do
+  python evaluate.py --config "$c" -k 5 > "runs/$c.json"
+done
+~~~
+Now "re-run the comparison" is one command you can put in a README, a Makefile or CI.
+
 @project
 Upgrade §protocol_qa§ to hybrid retrieval with RRF, a cross-encoder reranker, a persistent vector store with metadata filters and API citations. Build a 40-question evaluation set and report recall@5 and MRR for four configurations in a table in the README, then pick a default and justify it.
 
@@ -251,7 +333,9 @@ Upgrade §protocol_qa§ to hybrid retrieval with RRF, a cross-encoder reranker, 
 @res docs | pgvector | https://github.com/pgvector/pgvector | Vector search inside PostgreSQL.
 @res docs | Sentence Transformers: cross-encoders | https://sbert.net/examples/cross_encoder/applications/README.html | Retrieve and rerank pattern.
 @res paper | Reciprocal Rank Fusion (Cormack et al., 2009) | https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf | The short paper behind RRF.
-@res article | Practical BM25: the algorithm and its variables (Elastic) | https://www.elastic.co/blog/practical-bm25-part-2-the-bm25-algorithm-and-its-variables | What BM25 scores mean and how k1 and b change them.
+@res blog | Practical BM25: the algorithm and its variables (Elastic) | https://www.elastic.co/blog/practical-bm25-part-2-the-bm25-algorithm-and-its-variables | What BM25 scores mean and how k1 and b change them.
+@res video | RAG From Scratch (LangChain, video series) | https://www.youtube.com/playlist?list=PLfaIDFEXuae2LXbO1_PKyVJiQ23ZztA0x | Short videos on query translation, routing, indexing and reranking.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Chapter 6 covers RAG and agents; the repo has summaries and resources.
 
 @check I index chunks in a persistent store with metadata and filter at query time
 @check I implemented hybrid BM25 + vector search with RRF
@@ -259,6 +343,8 @@ Upgrade §protocol_qa§ to hybrid retrieval with RRF, a cross-encoder reranker, 
 @check I use API citations and show the quoted source text
 @check I measure recall@k and MRR on a labelled question set
 @check I can tell retrieval failures from generation failures
+@check I compare evaluation runs from the terminal with jq
+@check My evaluation script takes its configuration on the command line, so runs are reproducible
 `,
 
 advanced: String.raw`
@@ -347,14 +433,57 @@ Think: identity, provenance, versioning, access.
 @sol
 §chunk_id§, §doc_id§, §doc_sha256§, §doc_version§ or §updated§, §section§, §page§, §text§, §context§ (if contextual), §embedding_model§, §chunker_version§, §acl_groups§ and the vector itself. With these, you can detect changed documents, delete stale chunks and enforce access at query time.
 
+@ex
+**Terminal.** You keep §manifest.txt§, the output of §sha256sum docs/*§ from the last index build. Using shell tools only, list (a) files that are new or changed and (b) files that were removed, so that only those need re-indexing or deleting.
+@hint
+Make a new manifest the same way and sort both. §comm -13 old new§ prints lines only in the new file. For removed files compare the file-name columns only (§awk '{print $2}'§).
+@sol
+~~~bash
+sha256sum docs/* | sort -k2 > manifest.new
+sort -k2 manifest.txt > manifest.old
+
+# (a) new or changed: the (hash, name) pair is not in the old manifest
+comm -13 <(sort manifest.old) <(sort manifest.new) | awk '{print $2}'
+
+# (b) removed: the name is not in the new manifest at all
+comm -23 <(awk '{print $2}' manifest.old | sort) <(awk '{print $2}' manifest.new | sort)
+
+mv manifest.new manifest.txt      # only after the index update succeeded
+~~~
+This is exactly the logic of incremental indexing; doing it once in the shell makes the Python version easy to write and to check.
+
+@ex
+**Terminal.** Build a small corpus for your literature assistant with §curl§ and §jq§: search Europe PMC for open-access papers on a topic, save their PMC ids, then download each full text as XML into §corpus/§. The download must be resumable and must not hammer the server.
+@hint
+Search: §https://www.ebi.ac.uk/europepmc/webservices/rest/search§ with §query=... AND OPEN_ACCESS:y§, §format=json§ and §pageSize§; ids are in §.resultList.result[].pmcid§. Full text: §.../rest/<PMCID>/fullTextXML§. §curl -G --data-urlencode§ encodes the query; skip files that already exist; §sleep§ between requests.
+@sol
+~~~bash
+q='"spatial transcriptomics" AND OPEN_ACCESS:y'
+curl -s -G "https://www.ebi.ac.uk/europepmc/webservices/rest/search" \
+     --data-urlencode "query=$q" -d format=json -d pageSize=50 \
+  | jq -r '.resultList.result[] | select(.pmcid != null) | .pmcid' > pmcids.txt
+
+mkdir -p corpus
+while read -r id; do
+  [ -s "corpus/$id.xml" ] && continue                 # resumable: skip finished files
+  curl -sf "https://www.ebi.ac.uk/europepmc/webservices/rest/$id/fullTextXML" \
+       -o "corpus/$id.xml" || echo "no full text: $id" >&2
+  sleep 0.5                                            # be polite to a free service
+done < pmcids.txt
+ls corpus | wc -l
+~~~
+§curl -f§ makes HTTP errors fail instead of saving an error page as if it were a paper. Keep §pmcids.txt§ in Git: it records exactly which documents your index was built from.
+
 @project
 Build a literature assistant for one research question: ingest 30–50 open-access papers (PMC Open Access XML or PDFs), parse sections properly, use contextual chunks, hybrid search with reranking, query planning for comparison questions and API citations. Report retrieval metrics, faithfulness and abstention rates on a held-out set of 30 questions, and document the index version in the README.
 
-@res article | Anthropic: Contextual Retrieval | https://www.anthropic.com/news/contextual-retrieval | Method, numbers and cost trade-offs.
+@res blog | Anthropic: Contextual Retrieval | https://www.anthropic.com/news/contextual-retrieval | Method, numbers and cost trade-offs.
 @res paper | Lewis et al. 2020: Retrieval-Augmented Generation | https://arxiv.org/abs/2005.11401 | The original RAG paper.
 @res paper | Gao et al. 2022: HyDE | https://arxiv.org/abs/2212.10496 | Hypothetical document embeddings.
 @res docs | Ragas metrics | https://docs.ragas.io/en/stable/concepts/metrics/ | Ready-made faithfulness and context metrics to compare with your own.
 @res docs | PMC Open Access Subset | https://pmc.ncbi.nlm.nih.gov/tools/openftlist/ | Where and how to download open-access full texts for your corpus.
+@res book | Relevant Search (Turnbull & Berryman) | https://www.manning.com/books/relevant-search | Search relevance engineering; the ideas behind good ranking apply directly to RAG.
+@res blog | Levels of complexity: RAG applications (Jason Liu) | https://jxnl.co/writing/2024/02/28/levels-of-complexity-rag-applications/ | A practical roadmap from simple RAG to production systems.
 
 @check I improved retrieval with contextual or parent-document chunking and measured it
 @check I use query planning for comparison and multi-part questions
@@ -362,6 +491,8 @@ Build a literature assistant for one research question: ingest 30–50 open-acce
 @check I measure faithfulness and abstention, and validated my judge by hand
 @check My index stores model, chunker and document versions and updates incrementally
 @check Retrieval respects access control and treats documents as untrusted data
+@check I detect added, changed and removed documents with checksums from the shell
+@check I can download an open-access corpus with curl and jq, resumably and politely
 `
 }
 });

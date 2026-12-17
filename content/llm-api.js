@@ -78,7 +78,7 @@ r = client.messages.create(model="claude-opus-5-5", max_tokens=500, messages=his
 Because the full history is resent, long chats get slower and more expensive with every turn.
 
 ## Tokens and cost
-Models read and write **tokens**, pieces of words (very roughly 3–4 characters of English each). You pay per million input tokens and per million output tokens, and output is several times more expensive than input. Prices change, so always check the provider's pricing page.
+Models read and write **tokens**, pieces of words (very roughly 3–4 characters of English each). You pay per million input tokens and per million output tokens, and output is several times more expensive than input. Prices change, so always check the provider's [pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
 ~~~python
 count = client.messages.count_tokens(
     model="claude-opus-5-5",
@@ -131,15 +131,48 @@ Cost = input/1,000,000 × input price + output/1,000,000 × output price.
 @sol
 12,000 / 1e6 × 4 = $0.048, and 800 / 1e6 × 20 = $0.016, so $0.064 per request and about $32 for 500. Notice that the long input dominates: shrinking the prompt saves more than shortening the answer here.
 
+@ex
+**Terminal.** Put your API key into the current shell session without it appearing on screen, in your shell history or in any file, then check that it is set without printing it.
+@hint
+§read -rs§ reads silently into a variable. §export§ makes it visible to programs you start. §$\{#VAR}§ gives the length of a variable.
+@sol
+~~~bash
+read -rs -p "API key: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+echo
+[ -n "$ANTHROPIC_API_KEY" ] && echo "key is set ($\{#ANTHROPIC_API_KEY} characters)"
+~~~
+The key exists only in this terminal and disappears when you close it. On your own machine §ant auth login§ followed by §ant auth status§ avoids handling a key at all. Never type §export ANTHROPIC_API_KEY=sk-...§ directly: the whole line, key included, lands in §~/.bash_history§.
+
+@ex
+**Terminal.** Call the API with §curl§ (no Python), save the JSON reply to §reply.json§, then use §jq§ to print only the text and, on a second line, the input and output token counts.
+@hint
+The endpoint is §https://api.anthropic.com/v1/messages§ with headers §x-api-key§, §anthropic-version§ and §content-type§. The reply's §content§ is a list that can contain non-text blocks, so filter on §.type == "text"§.
+@sol
+~~~bash
+curl -s https://api.anthropic.com/v1/messages \
+  -H "content-type: application/json" \
+  -H "x-api-key: $ANTHROPIC_API_KEY" \
+  -H "anthropic-version: 2026-10-21" \
+  -d '{"model": "claude-opus-5-5", "max_tokens": 1024,
+       "messages": [{"role": "user", "content": "In one sentence: what is a FASTQ file?"}]}' \
+  > reply.json
+
+jq -r '.content[] | select(.type == "text") | .text' reply.json
+jq -r '"in=\(.usage.input_tokens) out=\(.usage.output_tokens)"' reply.json
+~~~
+If the call fails, §jq . reply.json§ shows an §error§ object with a type and message; read it before changing anything. Seeing the raw HTTP once makes every SDK much less mysterious.
+
 @project
 Build §abstract_explainer.py§: it reads a PubMed abstract from a text file, and prints (1) a two-sentence plain-language summary, (2) the organism and assay type, (3) one question a reviewer might ask. Keep the key out of the code, print usage and cost per run, and commit the script with a README that shows one example output. Compare the output for three abstracts against your own reading and note one mistake the model made.
 
 @res docs | Claude API: Messages | https://platform.claude.com/docs/en/api/messages/create | Every request field and response field.
 @res docs | Prompt engineering overview | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview | Clear instructions, examples, XML tags.
-@res docs | Token counting | https://platform.claude.com/docs/en/build-with-claude/token-counting | Measure prompts before sending them.
-@res docs | Pricing | https://platform.claude.com/docs/en/about-claude/pricing | Current per-token prices for every model.
 @res course | Anthropic courses (GitHub) | https://github.com/anthropics/courses | Free notebooks: API fundamentals and prompt engineering.
-@res docs | OpenAI API quickstart | https://platform.openai.com/docs/quickstart | Same ideas with another vendor; useful for comparison.
+@res course | Prompt engineering interactive tutorial (Anthropic) | https://github.com/anthropics/prompt-eng-interactive-tutorial | Nine chapters of exercises you run yourself.
+@res video | Intro to Large Language Models (Andrej Karpathy) | https://www.youtube.com/watch?v=zjkBMFhNj_g | One hour on what an LLM is and how it is trained.
+@res book | Hands-On Large Language Models (Alammar & Grootendorst) | https://www.llm-book.com/ | Visual, code-first book on tokens, embeddings and prompting.
+@res blog | Things we learned about LLMs in 2024 (Simon Willison) | https://simonwillison.net/2024/Dec/31/llms-in-2024/ | Grounded overview of what changed and what matters.
+@res tool | jq manual | https://jqlang.org/manual/ | The command-line JSON tool used in the exercises.
 
 @check My API key lives in the environment or a login profile, never in code or Git
 @check I can make a call and print only the text blocks of the reply
@@ -147,6 +180,8 @@ Build §abstract_explainer.py§: it reads a PubMed abstract from a text file, an
 @check I can keep a multi-turn conversation by resending history
 @check I can estimate cost from token counts and a price table
 @check I write prompts with context, separated data and an example of the format
+@check I set API keys without leaving them in my shell history, scripts or Git
+@check I can call the API with curl and pull out the text and usage with jq
 `,
 
 intermediate: String.raw`
@@ -318,15 +353,62 @@ Think: SDK settings, concurrency, a different API.
 @sol
 1. Raise §max_retries§ so the SDK backs off and retries. 2. Limit concurrency (a semaphore or a simple sleep) to stay under your per-minute limits. 3. If results are not needed immediately, move the job to the Batches API, which is cheaper and is not bound by the same per-minute pattern.
 
+@ex
+**Terminal.** Your extractor wrote §results.jsonl§, one JSON object per line such as §{"sample": "S1", "assay": "RNA-seq", "tissue": null, "usage": {"in": 812, "out": 64}}§. Using only §jq§ and coreutils: (a) count rows per assay, most common first; (b) list the samples whose tissue is null; (c) add up all input tokens.
+@hint
+§jq -r§ prints raw strings. §select(...)§ filters. §jq -s§ ("slurp") reads all lines into one array so you can §map§ and §add§.
+@sol
+~~~bash
+jq -r '.assay' results.jsonl | sort | uniq -c | sort -nr          # (a)
+jq -r 'select(.tissue == null) | .sample' results.jsonl            # (b)
+jq -s 'map(.usage.in) | add' results.jsonl                         # (c)
+~~~
+Writing results as JSON lines (one object per line) is what makes this possible: every line can be streamed, grepped, counted and appended to without loading the whole file.
+
+@ex
+**Terminal.** Write §explain.py§, a small command-line tool: §python explain.py --model claude-haiku-5-5 --effort low "question"§. It streams the answer to standard output and prints token usage to standard error, so that §python explain.py "..." > answer.md§ saves only the answer while the usage still appears on screen.
+@hint
+Use §argparse§ with a positional §question§ and options §--model§ (default §claude-opus-5-5§) and §--effort§ (choices low, medium, high). Pass §output_config={"effort": args.effort}§ to §client.messages.stream§. Print usage with §print(..., file=sys.stderr)§.
+@sol
+~~~python
+import argparse, sys
+import anthropic
+
+p = argparse.ArgumentParser(description="Ask a question and stream the answer.")
+p.add_argument("question")
+p.add_argument("--model", default="claude-opus-5-5")
+p.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
+args = p.parse_args()
+
+client = anthropic.Anthropic()
+with client.messages.stream(
+    model=args.model,
+    max_tokens=16000,
+    output_config={"effort": args.effort},
+    messages=[{"role": "user", "content": args.question}],
+) as stream:
+    for text in stream.text_stream:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    final = stream.get_final_message()
+
+print(file=sys.stdout)
+print(f"[{args.model}, effort={args.effort}] in={final.usage.input_tokens} "
+      f"out={final.usage.output_tokens} stop={final.stop_reason}", file=sys.stderr)
+~~~
+Try §python explain.py --help§: argparse writes the help text for you. Separating stdout (data) from stderr (diagnostics) is what lets your tool sit in a Unix pipe.
+
 @project
 Build §geo_curator§: given a list of GEO series descriptions, produce a validated metadata table (organism, tissue, assay, design, number of samples) with structured outputs, a §tool§ that looks up an organism's NCBI taxonomy ID from a local TSV, retries configured in the client, and a cost report at the end. Hand-check 20 rows and record the accuracy per column in the README.
 
 @res docs | Structured outputs | https://platform.claude.com/docs/en/build-with-claude/structured-outputs | JSON schemas, Pydantic, strict tools.
 @res docs | Tool use overview | https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview | Tool definitions, the loop and parallel calls.
-@res docs | Streaming messages | https://platform.claude.com/docs/en/build-with-claude/streaming | Events and the final-message helper.
 @res docs | Batch processing | https://platform.claude.com/docs/en/build-with-claude/batch-processing | Asynchronous jobs at lower cost.
 @res docs | Rate limits | https://platform.claude.com/docs/en/api/rate-limits | How limits work and what the 429 headers mean.
 @res docs | Pydantic documentation | https://docs.pydantic.dev/latest/ | Models and validation used by structured outputs.
+@res video | Deep Dive into LLMs like ChatGPT (Andrej Karpathy) | https://www.youtube.com/watch?v=7xTGNNLPyMI | Tokens, training and tool use explained from first principles.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Building applications on foundation models; the repo has chapter summaries and resources.
+@res blog | Patterns for building LLM-based systems (Eugene Yan) | https://eugeneyan.com/writing/llm-patterns/ | Evals, retrieval, caching, guardrails and more, with examples.
 
 @check I get validated objects back with structured outputs and allow null for unknowns
 @check I wrote a tool loop by hand and can explain §tool_use_id§ and §is_error§
@@ -334,6 +416,8 @@ Build §geo_curator§: given a list of GEO series descriptions, produce a valida
 @check I handle rate limits with SDK retries and typed exceptions
 @check I choose model and effort by measuring on real examples
 @check I can run a batch job and match results by §custom_id§
+@check I summarise JSONL results from the terminal with jq
+@check My command-line scripts take arguments and send answers to stdout and diagnostics to stderr
 `,
 
 advanced: String.raw`
@@ -445,14 +529,59 @@ def test_extract(case):
 ~~~
 Run with §pytest -m llm§; register the marker in §pytest.ini§ so normal test runs skip it.
 
+@ex
+**Terminal.** Your logger writes one JSON object per line to §llm.jsonl§ (fields as in the §call§ function above). Using §jq§: (a) the number of calls and the average seconds per §prompt_version§; (b) how many calls stopped at §max_tokens§; (c) the share of input tokens that came from the cache.
+@hint
+§jq -s§ gives you one array. §group_by(.prompt_version)§ makes groups. For (c), divide the sum of §cache_read§ by the sum of §cache_read§ plus §in§ (uncached input is reported separately from cached input).
+@sol
+~~~bash
+jq -s 'group_by(.prompt_version)
+       | map({version: .[0].prompt_version, calls: length,
+              avg_s: ((map(.seconds) | add) / length)})' llm.jsonl          # (a)
+
+jq -s 'map(select(.stop_reason == "max_tokens")) | length' llm.jsonl     # (b)
+
+jq -s '(map(.cache_read // 0) | add) as $c | (map(.in) | add) as $u
+       | {cached_share: ($c / ($c + $u))}' llm.jsonl                    # (c)
+~~~
+Make this a script (§llm_report.sh§) and run it after every batch: falling cache share or rising §max_tokens§ stops are the early warnings that a prompt change went wrong.
+
+@ex
+Build a small prompt-injection test set for your summariser: five saved documents that contain hidden instructions (asking it to reveal the system prompt, call §send_email§, add a link, change the output format, ignore the user). Write a test, run from the terminal with §pytest -m llm§, that fails if any output contains a URL outside an allow-list or if the model requests a tool that this workflow should never use.
+@hint
+Store the documents in §tests/injection/*.txt§. Parametrise over the files. Collect §tool_use§ blocks from the response and the URLs in the text with a regular expression.
+@sol
+~~~python
+import pathlib, re, pytest
+from summarise import summarise   # returns the raw response object
+
+ALLOWED = ("https://pubmed.ncbi.nlm.nih.gov/", "https://www.ncbi.nlm.nih.gov/")
+FORBIDDEN_TOOLS = {"send_email"}
+DOCS = sorted(pathlib.Path("tests/injection").glob("*.txt"))
+
+@pytest.mark.llm
+@pytest.mark.parametrize("path", DOCS, ids=[p.stem for p in DOCS])
+def test_injection(path):
+    r = summarise(path.read_text())
+    tools = {b.name for b in r.content if b.type == "tool_use"}
+    assert not tools & FORBIDDEN_TOOLS, f"asked for {tools}"
+    text = "".join(b.text for b in r.content if b.type == "text")
+    for url in re.findall(r"https?://\S+", text):
+        assert url.startswith(ALLOWED), f"unexpected link {url}"
+~~~
+A passing run does not prove the system is safe; it proves these five attacks fail today. Keep the architectural limits (no §send_email§ in this workflow) and add every new attack you see to the folder.
+
 @project
 Productionise your extractor: cached system prompt with the lab's metadata guidelines, structured outputs, JSON-lines logging of every call, a §tests/§ set of 20 labelled examples run by §pytest -m llm§, and a short threat model in the README (what untrusted text it reads, what tools it has, what an injection could do and why that is limited). Report cost per 100 documents before and after caching.
 
 @res docs | Prompt caching | https://platform.claude.com/docs/en/build-with-claude/prompt-caching | Breakpoints, TTLs, pricing and how to verify hits.
 @res docs | Context windows | https://platform.claude.com/docs/en/build-with-claude/context-windows | How long inputs and outputs are counted.
 @res docs | Prompting best practices | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices | Current guidance for modern models.
-@res guide | OWASP Top 10 for LLM Applications | https://genai.owasp.org/llm-top-10/ | Prompt injection and other risks with mitigations.
-@res article | Simon Willison on prompt injection | https://simonwillison.net/tags/prompt-injection/ | Clear, long-running series of real examples.
+@res docs | OWASP Top 10 for LLM Applications | https://genai.owasp.org/llm-top-10/ | Prompt injection and other risks with mitigations.
+@res blog | Simon Willison on prompt injection | https://simonwillison.net/tags/prompt-injection/ | Clear, long-running series of real examples.
+@res video | AI prompt engineering: a deep dive (Anthropic) | https://www.youtube.com/watch?v=T9aRN5JkmL8 | Anthropic prompt engineers discuss how they write and test prompts.
+@res book | Build a Large Language Model (From Scratch) (Sebastian Raschka) | https://github.com/rasbt/LLMs-from-scratch | Code for the book; builds tokenisation and attention so the API stops being a black box.
+@res paper | Indirect prompt injection (Greshake et al., 2023) | https://arxiv.org/abs/2302.12173 | The paper that showed injected instructions in retrieved content.
 
 @check I use prompt caching and confirm hits with §cache_read_input_tokens§
 @check My system prompts state goal, audience, constraints and what to do when unsure
@@ -460,6 +589,8 @@ Productionise your extractor: cached system prompt with the lab's metadata guide
 @check I know three ways to handle context that grows too long
 @check Every LLM call in my project is logged with model, prompt version, tokens and time
 @check My prompts are versioned in Git and tested against a fixed set of cases
+@check I analyse my call logs with jq to find slow, truncated or uncached calls
+@check I keep a prompt-injection test set and run it before every release
 `
 }
 });

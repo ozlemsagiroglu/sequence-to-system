@@ -109,6 +109,39 @@ FROM samples;
 ~~~
 Multiplying by §100.0§ (a decimal) avoids integer division in databases that do it, such as SQLite and PostgreSQL.
 
+@ex
+**Terminal first.** Using only the §sqlite3§ command-line tool, load §samples.tsv§ into a new database §practice.db§, show the table's schema, and print the number of samples per condition with column headers.
+@hint
+Inside §sqlite3 practice.db§: §.mode tabs§ then §.import samples.tsv samples§ (the first line becomes the column names when the table does not exist yet), §.schema samples§, §.headers on§. Leave with §.quit§.
+@sol
+~~~bash
+sqlite3 practice.db
+~~~
+~~~sql
+.mode tabs
+.import samples.tsv samples
+.schema samples
+.headers on
+.mode column
+SELECT condition, count(*) AS n FROM samples GROUP BY condition;
+.quit
+~~~
+Look at the schema: every column was created as §TEXT§. So §reads > 1000000§ would compare text, not numbers. Either create the table with types first and then §.import§, or use §CAST(reads AS INTEGER)§ in queries. DuckDB's §read_csv§ detects types for you, which is one reason it is pleasant for analysis.
+
+@ex
+**Terminal first.** Save your answers to the exercises above in §queries.sql§. Run the whole file from the shell, then write the result of one query to §by_condition.csv§ without opening an interactive prompt.
+@hint
+A database CLI reads SQL from standard input: §duckdb practice.db < queries.sql§. §-csv§ switches output to CSV and §-c§ runs one statement and exits; redirect with §>§.
+@sol
+~~~bash
+duckdb practice.db < queries.sql
+duckdb -csv -c "SELECT condition, count(*) AS n
+                FROM read_csv('samples.tsv') GROUP BY condition ORDER BY n DESC" \
+  > by_condition.csv
+head by_condition.csv
+~~~
+DuckDB can query the TSV file directly, so the second command needs no database at all. Keeping queries in a §.sql§ file under Git means you can rerun every answer in one command.
+
 @project
 Download the Palmer Penguins CSV or a GEO sample annotation table. Load it into a DuckDB file, then write a §queries.sql§ file with eight numbered questions and answers: counts per group, a filtered top-10, a grouped average with §HAVING§, a join with a second small table you create (e.g. island → country), and a NULL check. Run it with §duckdb practice.db < queries.sql§.
 
@@ -117,6 +150,9 @@ Download the Palmer Penguins CSV or a GEO sample annotation table. Load it into 
 @res docs | DuckDB: SQL introduction | https://duckdb.org/docs/stable/sql/introduction | Official tour of the dialect used here.
 @res course | Databases and SQL (Software Carpentry) | https://swcarpentry.github.io/sql-novice-survey/ | Carpentries lesson using a scientific survey dataset.
 @res book | Select Star SQL | https://selectstarsql.com/ | Free interactive book built around one real dataset.
+@res video | Khan Academy: Intro to SQL | https://www.khanacademy.org/computing/computer-programming/sql | Short video talk-throughs with challenges after each one.
+@res blog | SQL queries don't start with SELECT (Julia Evans) | https://jvns.ca/blog/2019/10/03/sql-queries-don-t-start-with-select/ | One-page illustrated explanation of the evaluation order.
+@res docs | sqlite3 command-line shell | https://sqlite.org/cli.html | Dot-commands such as .import, .mode, .schema and .headers.
 
 @check I run queries in DuckDB from the CLI and from Python
 @check I know the logical order in which a query is evaluated
@@ -124,6 +160,8 @@ Download the Palmer Penguins CSV or a GEO sample annotation table. Load it into 
 @check I choose between inner and left joins deliberately
 @check I find unmatched rows with a left join or §NOT EXISTS§
 @check I use §IS NULL§ and know how aggregates treat NULL
+@check I import a TSV into SQLite or DuckDB from the terminal and check the column types
+@check I run a §.sql§ file and export a result to CSV from the shell
 `,
 
 intermediate: String.raw`
@@ -240,6 +278,35 @@ SELECT gene_id, sample, count,
 FROM counts;
 ~~~
 
+@ex
+**Terminal first.** From the shell, print the three samples with the most reads in each condition as a Markdown table you can paste into a README, querying §samples.tsv§ directly.
+@hint
+Feed DuckDB a here-document (§<<'SQL' ... SQL§) containing the dot-command §.mode markdown§ and a query with §QUALIFY§.
+@sol
+~~~bash
+duckdb <<'SQL'
+.mode markdown
+SELECT condition, sample, reads
+FROM read_csv('samples.tsv')
+QUALIFY row_number() OVER (PARTITION BY condition ORDER BY reads DESC) <= 3
+ORDER BY condition, reads DESC;
+SQL
+~~~
+The quotes around the first §SQL§ stop the shell from expanding anything inside the here-document.
+
+@ex
+**Terminal first, harder.** Cross-check a SQL result with an independent tool: compute the number of samples per condition once with §awk§ and once with DuckDB, and let §diff§ show any disagreement. No temporary files.
+@hint
+Make both commands print §condition,n§ lines sorted the same way, then compare them with process substitution: §diff <(cmd1) <(cmd2)§. DuckDB's §-noheader§ drops the header line.
+@sol
+~~~bash
+diff \
+  <(awk -F'\t' 'NR > 1 { n[$2]++ } END { for (c in n) print c "," n[c] }' samples.tsv | sort) \
+  <(duckdb -csv -noheader -c "SELECT condition, count(*) FROM read_csv('samples.tsv')
+                              GROUP BY condition" | sort)
+~~~
+No output means both agree. This assumes condition is column 2 and has no commas or quotes. Checking a number two independent ways is a cheap habit that catches wrong joins and filters.
+
 @project
 Use the public NYC TLC trip records or, for a biology twist, the Ensembl gene annotation exported as a table (BioMart: gene ID, chromosome, start, end, biotype). In DuckDB answer with CTEs and window functions: genes per chromosome and biotype; the 5 longest genes per chromosome; the cumulative share of protein-coding genes along each chromosome; gaps between consecutive genes using §lead§. Save queries in §analysis.sql§ and run them from a Python script that writes each result to CSV.
 
@@ -248,6 +315,9 @@ Use the public NYC TLC trip records or, for a biology twist, the Ensembl gene an
 @res practice | PostgreSQL Exercises | https://pgexercises.com/ | Graded exercises on joins, aggregates and windows.
 @res docs | DuckDB: Friendly SQL | https://duckdb.org/docs/stable/sql/dialect/friendly_sql | QUALIFY, GROUP BY ALL, column selectors and other time-savers.
 @res course | Mode SQL tutorial (advanced) | https://mode.com/sql-tutorial/sql-window-functions | Free walk-through with practice problems.
+@res video | CS50's Introduction to Databases with SQL (Harvard) | https://cs50.harvard.edu/sql/ | Free lecture videos and problem sets, from querying to views and optimisation.
+@res blog | Modern SQL (Markus Winand) | https://modern-sql.com/ | Articles on window functions, FILTER and other newer SQL features, with database support tables.
+@res book | The Art of PostgreSQL (Dimitri Fontaine) | https://theartofpostgresql.com/ | Paid book on writing real analytical queries instead of application loops.
 
 @check I break long queries into named CTEs
 @check I rank and pick top N per group with window functions
@@ -255,6 +325,8 @@ Use the public NYC TLC trip records or, for a biology twist, the Ensembl gene an
 @check I write conditional counts with §CASE§ or §FILTER§
 @check I use §UNION ALL§, §EXCEPT§ and §INTERSECT§ correctly
 @check I pass parameters instead of formatting SQL strings
+@check I run multi-line SQL from the shell with a here-document
+@check I cross-check a SQL result with an independent command-line tool
 `,
 
 advanced: String.raw`
@@ -369,6 +441,41 @@ SELECT * FROM variants WHERE chrom = 'chr17' AND pos BETWEEN 7661779 AND 7687538
 -- expect: SEARCH variants USING INDEX idx_var_chrom_pos (chrom=? AND pos>? AND pos<?)
 ~~~
 
+@ex
+**Terminal first.** In the §sqlite3§ shell, measure the region query from the previous exercise before and after creating the index, and have SQLite print the plan automatically for every query.
+@hint
+Two dot-commands: §.timer on§ prints run time after each statement; §.eqp on§ prints the query plan before each result.
+@sol
+~~~bash
+sqlite3 variants.db
+~~~
+~~~sql
+.timer on
+.eqp on
+SELECT count(*) FROM variants WHERE chrom = 'chr17' AND pos BETWEEN 7661779 AND 7687538;
+-- plan says SCAN variants: every row is read
+CREATE INDEX idx_var_chrom_pos ON variants(chrom, pos);
+SELECT count(*) FROM variants WHERE chrom = 'chr17' AND pos BETWEEN 7661779 AND 7687538;
+-- plan now says SEARCH ... USING (COVERING) INDEX; compare the "Run Time" lines
+~~~
+
+@ex
+**Terminal first, harder.** Make a complete, re-loadable backup of a SQLite database and of a DuckDB database from the shell, and show how to restore each into a fresh file.
+@hint
+SQLite: §.dump§ writes SQL that recreates schema and data. DuckDB: §EXPORT DATABASE 'dir' (FORMAT parquet)§ writes the schema plus one Parquet file per table; §IMPORT DATABASE 'dir'§ loads it.
+@sol
+~~~bash
+# SQLite: plain SQL text, easy to inspect, compresses well
+sqlite3 lims.db .dump | gzip > lims_backup.sql.gz
+gunzip -c lims_backup.sql.gz | sqlite3 lims_restored.db
+sqlite3 lims_restored.db "SELECT count(*) FROM samples;"
+
+# DuckDB: schema + Parquet files
+duckdb analysis.duckdb -c "EXPORT DATABASE 'backup_2026' (FORMAT parquet)"
+duckdb restored.duckdb -c "IMPORT DATABASE 'backup_2026'"
+~~~
+Copying a database file while a program is writing to it can give a corrupt copy; these commands produce a consistent snapshot. Always test a restore, not just the backup.
+
 @project
 Build a small LIMS-style database for a fictional sequencing core in PostgreSQL (or SQLite): subjects, samples, libraries, runs and QC metrics with keys and constraints, plus 1 000 rows of generated data. Write ten reporting queries, add indexes where §EXPLAIN§ shows they help, and document the before/after timings. Then export the tables to partitioned Parquet and run the same reports in DuckDB, comparing speed.
 
@@ -377,6 +484,8 @@ Build a small LIMS-style database for a fictional sequencing core in PostgreSQL 
 @res docs | SQLite: Query planning | https://www.sqlite.org/queryplanner.html | How SQLite uses indexes, with diagrams.
 @res docs | DuckDB: Partitioned writes and hive partitioning | https://duckdb.org/docs/stable/data/partitioning/hive_partitioning | Partition pruning on Parquet.
 @res book | Designing Data-Intensive Applications (Martin Kleppmann) | https://dataintensive.net/ | Chapter 3 explains row vs column storage and indexes.
+@res video | CMU Database Group lectures | https://www.youtube.com/@CMUDatabaseGroup | Full university courses on how databases work inside: storage, indexes, query execution.
+@res blog | DuckDB blog | https://duckdb.org/news/ | Deep dives on columnar execution, Parquet and new SQL features.
 
 @check I design tables with primary keys, foreign keys and checks
 @check I read §EXPLAIN ANALYZE§ output and spot row explosions
@@ -384,6 +493,8 @@ Build a small LIMS-style database for a fictional sequencing core in PostgreSQL 
 @check I partition analytical data by a filter column
 @check I write a recursive CTE for a hierarchy
 @check I explain the difference between OLTP and OLAP systems
+@check I time queries and show plans in the sqlite3 shell
+@check I back up and restore SQLite and DuckDB databases from the terminal
 `
 }
 });

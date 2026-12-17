@@ -141,6 +141,31 @@ Think about where the tool is supposed to come from.
 @sol
 Open §.command.err§ in the task folder. "command not found" almost always means no container or environment was active: the run was started without §-with-docker§ / §-profile docker§, or the container directive is missing, so the tool was looked up on your own machine.
 
+@ex
+In the terminal, list your past runs, then show the name, status, duration and work folder of every task in the most recent run. Print the exact script of one task.
+@hint
+§nextflow log§ without arguments lists runs; with a run name and §-f§ it prints chosen fields per task.
+@sol
+~~~bash
+nextflow log                                   # list runs; note the last RUN NAME
+nextflow log <run_name> -f name,status,duration,workdir
+cat <workdir_from_output>/.command.sh
+~~~
+
+@ex
+Your §work/§ folder has grown to many gigabytes. From the terminal, check its size and delete the cache of every run except the latest, previewing first.
+@hint
+§du -sh§ for the size; §nextflow clean§ has §-n§ (dry run), §-f§ (force) and §-but <run_name>§.
+@sol
+~~~bash
+du -sh work/
+nextflow log                                   # find the latest run name
+nextflow clean -n -but <latest_run_name>       # preview
+nextflow clean -f -but <latest_run_name>       # delete
+du -sh work/
+~~~
+§-resume§ still works for the run you kept.
+
 @project
 Create a repository §mini-qc-nf§ with §main.nf§ that takes paired FASTQ files, runs FastQC on each sample and then MultiQC once over all FastQC zips (use §.collect()§ on the FastQC output). Add a §nextflow.config§ that sets §params.outdir§ and enables Docker, a §README.md§ with the run command, and two tiny test FASTQ pairs in §tests/data§.
 
@@ -148,7 +173,10 @@ Create a repository §mini-qc-nf§ with §main.nf§ that takes paired FASTQ file
 @res docs | Nextflow documentation | https://www.nextflow.io/docs/latest/ | Processes, channels, config and CLI reference.
 @res docs | nf-core: running pipelines | https://nf-co.re/docs/usage/getting_started/introduction | How to choose a release, profiles and parameters.
 @res practice | nf-core pipelines list | https://nf-co.re/pipelines/ | Pick one close to your work and run its test profile.
-@res video | Nextflow & nf-core YouTube channel | https://www.youtube.com/@nf-core | Bytesize talks: 15-minute focused videos.
+@res video | Where do I start writing my own DSL2 pipeline? (bytesize #24) | https://www.youtube.com/watch?v=Z_uPj7fAes8 | Short talk on structuring a first pipeline.
+@res course | Introduction to workflows with Nextflow and nf-core (Carpentries) | https://carpentries-incubator.github.io/workflows-nextflow/ | Slower-paced lesson with many small exercises.
+@res book | The Turing Way | https://book.the-turing-way.org/ | Free handbook on reproducible research; read the reproducibility chapters.
+@res paper | Nextflow enables reproducible computational workflows (2017) | https://doi.org/10.1038/nbt.3820 | The original Nextflow paper: why caching and containers matter.
 
 @check I run an nf-core pipeline with a pinned release and a test profile
 @check I know the difference between §-resume§ and §--outdir§
@@ -156,6 +184,8 @@ Create a repository §mini-qc-nf§ with §main.nf§ that takes paired FASTQ file
 @check I wrote a two-process pipeline that reads file pairs
 @check I debug a failed task with §.command.sh§ and §.command.err§
 @check I use publishDir instead of reading results from §work/§
+@check I inspect past runs with §nextflow log§ from the terminal
+@check I clean old runs with §nextflow clean§ instead of deleting §work/§ by hand
 `,
 
 intermediate: String.raw`
@@ -307,6 +337,38 @@ process {
 ~~~
 Attempts ask for 8, 16, 24 and 32 GB.
 
+@ex
+In the terminal, build §samplesheet.csv§ with the columns §sample,fastq_1,fastq_2§ from every §*_R1.fastq.gz§ in §data/§ (absolute paths), then check that it has one row per sample and display it as a table.
+@hint
+A §for§ loop, §basename§, §realpath§ and the substitution §$\{r1/_R1/_R2}§. §column -s, -t§ aligns CSV columns.
+@sol
+~~~bash
+echo "sample,fastq_1,fastq_2" > samplesheet.csv
+for r1 in data/*_R1.fastq.gz; do
+  s=$(basename "$r1" _R1.fastq.gz)
+  echo "$s,$(realpath "$r1"),$(realpath "$\{r1/_R1/_R2}")" >> samplesheet.csv
+done
+ls data/*_R1.fastq.gz | wc -l        # samples on disk
+tail -n +2 samplesheet.csv | wc -l   # rows in the sheet: must match
+column -s, -t samplesheet.csv | less -S
+~~~
+
+@ex
+Variant calling must run for every sample on every region listed in §regions.txt§ (one region per line), and the per-region results must then be merged per sample. Sketch the channel logic.
+@hint
+Turn the file into a channel of strings, pair every sample with every region with §combine§, then gather per sample with §groupTuple§.
+@sol
+~~~groovy
+regions = channel.fromPath(params.regions)
+    .splitText()
+    .map { it.trim() }
+    .filter { it }
+
+CALL(bam_bai.combine(regions))     // input: tuple val(meta), path(bam), path(bai), val(region)
+MERGE(CALL.out.vcf.groupTuple())   // [meta, [vcf_region1, vcf_region2, ...]]
+~~~
+Inside CALL use §$\{meta.id}.$\{region.replace(':', '_')}.vcf.gz§ as the file name so outputs never collide. If you know the number of regions, §groupTuple(size: n)§ lets each sample merge as soon as its regions finish.
+
 @project
 Refactor §mini-qc-nf§: read a CSV samplesheet into meta maps, move each process into §modules/local/<tool>/main.nf§ with named §emit§ outputs, wrap QC in a subworkflow, add a trimming step (fastp) whose reads feed FastQC, and collect all reports into MultiQC. Add profiles §docker§, §apptainer§ and §test§, a dynamic memory rule for fastp, and document the samplesheet columns in the README.
 
@@ -314,7 +376,10 @@ Refactor §mini-qc-nf§: read a CSV samplesheet into meta maps, move each proces
 @res docs | Nextflow configuration | https://www.nextflow.io/docs/latest/config.html | Precedence rules, process selectors and profiles.
 @res course | Nextflow for Science / side quests | https://training.nextflow.io/latest/ | Training portal: metadata, splitting and grouping, workflows of workflows.
 @res docs | nf-core pipeline structure | https://nf-co.re/docs/guidelines/pipelines/overview | How real pipelines lay out modules and subworkflows.
-@res practice | Seqera community forum | https://community.seqera.io/ | Search here before asking anyone for help.
+@res practice | Nextflow patterns | https://nextflow-io.github.io/patterns/ | Small recipes for common channel problems.
+@res video | How nf-core configs work (bytesize #2) | https://www.youtube.com/watch?v=cXBYusdjrc0 | Config files, profiles and precedence explained.
+@res blog | Seqera blog | https://seqera.io/blog/ | Release notes and how-to posts from the Nextflow team.
+@res paper | The nf-core framework for community-curated bioinformatics pipelines (2020) | https://doi.org/10.1038/s41587-020-0439-x | Why nf-core pipelines are organised the way they are.
 
 @check I load a samplesheet into §[meta, files]§ tuples
 @check I use join, groupTuple, collect and branch without guessing
@@ -323,6 +388,8 @@ Refactor §mini-qc-nf§: read a CSV samplesheet into meta maps, move each proces
 @check I write profiles and §withName§ resource rules
 @check I configure retry with growing memory capped by resourceLimits
 @check I can override a pipeline's config with §-c§ without editing its code
+@check I generate and check samplesheets from the terminal
+@check I can scatter work over regions with §combine§ and gather it with §groupTuple§
 `,
 
 advanced: String.raw`
@@ -464,6 +531,33 @@ Change configuration, not the module.
 @sol
 In the pipeline's (or your own §-c§) config: §process { withName: '.*:FASTQC' { memory = 1.GB } }§. Lower requests let the scheduler start more tasks at once. The §.*:§ prefix matches the process when it is called inside a subworkflow.
 
+@ex
+From the terminal, run only the tests of your COUNT_READS module with the Docker profile, accept an intended output change, and review exactly what changed in the snapshot before committing.
+@hint
+§nf-test test <path-to-test-file>§ accepts §--profile§ and §--update-snapshot§; §git diff§ can be limited to snapshot files.
+@sol
+~~~bash
+nf-test test modules/local/count_reads/tests/main.nf.test --profile docker
+nf-test test modules/local/count_reads/tests/main.nf.test --profile docker --update-snapshot
+git diff -- '*.nf.test.snap'      # read every changed checksum or value
+git add modules/local/count_reads/tests/
+git commit -m "Update COUNT_READS snapshot after output format change"
+~~~
+
+@ex
+You ran with §-with-trace§. Using only terminal tools, list the five tasks with the highest peak memory.
+@hint
+By default trace values are human-readable ("1.2 GB"), which sort badly. Set §trace.raw = true§ in the config to get bytes, then find the right columns by header name with awk.
+@sol
+~~~bash
+# nextflow.config:  trace { enabled = true; raw = true; file = 'trace.txt' }
+awk -F'\t' '
+  NR == 1 { for (i = 1; i <= NF; i++) { if ($i == "peak_rss") r = i; if ($i == "name") n = i }; next }
+  { printf "%.2f GB\t%s\n", $r / 1024^3, $n }
+' trace.txt | sort -k1,1nr | head -5
+~~~
+Finding columns by name keeps the command working if you change the trace fields later.
+
 @project
 Rebuild your QC pipeline on the nf-core template (§nf-core pipelines create§), install fastp, FastQC and MultiQC from nf-core/modules, add your local COUNT_READS module with an nf-test snapshot test, validate the samplesheet with nf-schema, and make §nf-core pipelines lint§ and §nextflow lint§ pass. Run it with §-with-report§ and tune resources from the report. Finish with a GitHub Actions workflow that runs §nf-test test§ on every pull request.
 
@@ -473,6 +567,8 @@ Rebuild your QC pipeline on the nf-core template (§nf-core pipelines create§),
 @res docs | Nextflow strict syntax | https://www.nextflow.io/docs/latest/strict-syntax.html | What changes and how to migrate.
 @res course | Hello nf-core (Nextflow training) | https://training.nextflow.io/latest/hello_nf-core/ | Building a pipeline on the nf-core template step by step.
 @res practice | nf-core/modules repository | https://github.com/nf-core/modules | Read real modules and their tests; contribute one.
+@res video | nf-core/bytesize: nf-test | https://www.youtube.com/watch?v=K9B7JRkMpQ4 | Writing and running nf-test tests in practice.
+@res blog | nf-core blog | https://nf-co.re/blog | Template releases, tooling changes and migration guides.
 
 @check I created a pipeline from the nf-core template and installed modules
 @check I validate parameters and samplesheets with nf-schema
@@ -480,6 +576,8 @@ Rebuild your QC pipeline on the nf-core template (§nf-core pipelines create§),
 @check My pipeline passes nf-core and Nextflow lint
 @check I read an execution report and tuned resources from it
 @check Tests run automatically on every pull request
+@check I run single nf-test files and review snapshot diffs before committing
+@check I analyse trace files with awk and sort in the terminal
 `
 }
 });

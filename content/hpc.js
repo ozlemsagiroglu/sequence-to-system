@@ -99,6 +99,28 @@ srun --pty --cpus-per-task=2 --mem=4G --time=00:30:00 bash
 nproc
 ~~~
 
+@ex
+From the terminal, list every partition with its time limit, number of nodes, CPUs and memory per node, then list all of your jobs since this morning with their state and run time.
+@hint
+§sinfo -o§ takes a format string (§%P§ partition, §%l§ time limit, §%D§ nodes, §%c§ CPUs, §%m§ memory). §sacct -S§ sets the start date.
+@sol
+~~~bash
+sinfo -o "%P %l %D %c %m"
+sacct -S "$(date +%F)" --format=JobID,JobName,Partition,State,Elapsed,ExitCode
+~~~
+
+@ex
+Your results are in §/project/mylab/$USER/results/§ on the cluster. From your laptop's terminal, copy them home, resumably, showing progress, after previewing what will be copied. Then check how much space your cluster home uses.
+@hint
+§rsync -avP§ with §--dry-run§ first; mind the trailing slash. Run §rsync§ on the laptop, and §ssh cluster 'command'§ to run one command remotely.
+@sol
+~~~bash
+rsync -avP --dry-run user@cluster:/project/mylab/user/results/ ./results/
+rsync -avP user@cluster:/project/mylab/user/results/ ./results/
+ssh user@cluster 'du -sh ~'
+~~~
+Replace §user§ and §cluster§ with yours (or a §Host§ alias from §~/.ssh/config§). Write the remote path in full: §$USER§ would be expanded by your laptop's shell, where the user name may differ.
+
 @project
 On your cluster (or a free training cluster used in a Carpentries course), write a batch script that runs FastQC on one sample using a module or an Apptainer image, writes logs to §logs/§, results to project space and temporary files to §$TMPDIR§. Record in a §cluster-notes.md§ file: partitions and their time limits, where scratch is and its purge policy, and your quota.
 
@@ -107,6 +129,9 @@ On your cluster (or a free training cluster used in a Carpentries course), write
 @res docs | sbatch manual | https://slurm.schedmd.com/sbatch.html | Every option and filename pattern.
 @res docs | Lmod user guide | https://lmod.readthedocs.io/en/latest/010_user.html | module spider, load, save collections.
 @res docs | HPC Wiki: SLURM | https://hpc-wiki.info/hpc/SLURM | Clear, vendor-neutral explanations.
+@res video | Slurm Basics (University of Utah CHPC) | https://www.youtube.com/watch?v=49DzPT9HFJM | A cluster team walks through sbatch, squeue and sacct.
+@res book | The Art of HPC (Victor Eijkhout) | https://theartofhpc.com/ | Free textbooks on how parallel computers work; read the introductory chapters.
+@res docs | SLURM command summary (PDF) | https://slurm.schedmd.com/pdfs/summary.pdf | Two-page cheat sheet: print it.
 
 @check I know which work belongs on login vs compute nodes
 @check I know where home, project and scratch are on my cluster, and their limits
@@ -114,6 +139,8 @@ On your cluster (or a free training cluster used in a Carpentries course), write
 @check I submit a batch script with correct resource requests
 @check I monitor and cancel jobs and read sacct output
 @check I start an interactive session for testing
+@check I check partitions and my job history with sinfo and sacct format strings
+@check I move data between laptop and cluster with rsync from the terminal
 `,
 
 intermediate: String.raw`
@@ -211,6 +238,32 @@ jid=$(sbatch --parsable align_array.sh)
 sbatch --dependency=afterok:$jid multiqc.sh
 ~~~
 
+@ex
+In the terminal, build §samples.txt§ from every §*_R1.fastq.gz§ in §data/§, then submit the array with exactly as many tasks as there are samples, at most 10 at a time, without editing the script.
+@hint
+§basename§ with a suffix strips §_R1.fastq.gz§. Options given to §sbatch§ on the command line override §#SBATCH§ lines.
+@sol
+~~~bash
+for f in data/*_R1.fastq.gz; do basename "$f" _R1.fastq.gz; done > samples.txt
+n=$(wc -l < samples.txt)
+echo "$n samples"
+sbatch --array=1-"$n"%10 fastp.sh
+~~~
+
+@ex
+After the whole array has finished, find every task that did not complete and resubmit exactly those indices with one command line.
+@hint
+§sacct -X§ shows one line per task (no job steps). Array task IDs look like §123456_7§: split on §_§ with awk, then join with commas using §paste -sd,§.
+@sol
+~~~bash
+jid=123456
+failed=$(sacct -j "$jid" -X --noheader --format=JobID%20,State \
+  | awk '$2 != "COMPLETED" { split($1, a, "_"); print a[2] }' | paste -sd, -)
+echo "rerun: $failed"
+[ -n "$failed" ] && sbatch --array="$failed" fastp.sh
+~~~
+Check the logs of the failed tasks first: if they ran out of memory, raise §--mem§ on the command line as well.
+
 @project
 Process a full dataset (20+ samples) with a job array that reads a sample list, uses an Apptainer image, writes temporary files to §$TMPDIR§ and logs per task. Measure resources on 3 samples first, then tune the request. Add a dependent MultiQC job. Write up the requested vs used resources in a short table in the README.
 
@@ -219,6 +272,9 @@ Process a full dataset (20+ samples) with a job array that reads a sample list, 
 @res course | HPC Carpentry: scheduling and resources | https://hpc-carpentry.github.io/hpc-intro/18-resources.html | Using resources effectively; see also the job-array episode.
 @res docs | Apptainer user guide | https://apptainer.org/docs/user/latest/ | Running containers inside jobs.
 @res docs | SLURM sbatch dependency options | https://slurm.schedmd.com/sbatch.html#OPT_dependency | afterok, afterany, singleton.
+@res video | Three ways to use slurm on a high performance computer (Riffomonas) | https://www.youtube.com/watch?v=51SyuTBk72k | Interactive jobs, batch scripts and arrays on a real cluster.
+@res docs | Running jobs (Digital Research Alliance of Canada) | https://docs.alliancecan.ca/wiki/Running_jobs | One of the best public cluster guides, with array and memory examples.
+@res docs | Scheduler rosetta stone | https://slurm.schedmd.com/rosetta.html | SLURM equivalents of PBS, LSF and SGE commands.
 
 @check I run many samples with a job array and a sample list
 @check I resubmit only the failed array indices
@@ -226,6 +282,7 @@ Process a full dataset (20+ samples) with a job array that reads a sample list, 
 @check I chain jobs with --dependency
 @check I use node-local temporary storage and copy results back
 @check I can explain why a job is pending
+@check I generate sample lists and array sizes in the terminal instead of by hand
 `,
 
 advanced: String.raw`
@@ -331,6 +388,31 @@ BLAS / OpenMP libraries.
 @sol
 An optimised BLAS/OpenMP library starts one thread per core of the node by default. Set §OMP_NUM_THREADS§ (and e.g. §OPENBLAS_NUM_THREADS§) to §$SLURM_CPUS_PER_TASK§ in the job script or Nextflow §beforeScript§.
 
+@ex
+Your scratch quota warns about too many files. From the terminal, measure the size and file count of your Nextflow work directory, then remove the caches of all runs before your latest one, previewing first.
+@hint
+§du -sh§, §find -type f | wc -l§; §nextflow clean§ supports §-before <run_name>§ together with §-n§ and §-f§.
+@sol
+~~~bash
+wd=/scratch/$USER/nf-work
+du -sh "$wd"
+find "$wd" -type f | wc -l
+nextflow log                                  # note the latest run name
+nextflow clean -n -before <latest_run_name>   # preview
+nextflow clean -f -before <latest_run_name>
+~~~
+Run §nextflow clean§ from the folder where you launched the pipeline: that is where its run history (§.nextflow/§) lives.
+
+@ex
+A long pipeline run succeeded, but you suspect some tasks only worked after retries. List, from the terminal, every task that needed more than one attempt, with its exit status and memory.
+@hint
+§nextflow log <run_name>§ prints chosen trace fields with §-f§ and selects tasks with §-filter§ (a Groovy expression).
+@sol
+~~~bash
+nextflow log <run_name> -f name,attempt,exit,status,memory,peak_rss -filter 'attempt > 1'
+~~~
+Processes that appear here often deserve a higher starting memory request, which saves queue time on the next run.
+
 @project
 Write §conf/<yourcluster>.config§ for your cluster: SLURM executor, partition selection by time, account, resource limits, Apptainer with a shared cache, work directory on scratch and sensible queue limits. Run an nf-core pipeline's test profile with it through a head job. If it works well, open a pull request to nf-core/configs (or share it with your lab) with documentation.
 
@@ -339,6 +421,9 @@ Write §conf/<yourcluster>.config§ for your cluster: SLURM executor, partition 
 @res docs | nf-core: running on HPC | https://nf-co.re/docs/usage/getting_started/configuration | Profiles, resource limits and custom configs.
 @res docs | SLURM GPU scheduling (gres) | https://slurm.schedmd.com/gres.html | How GPUs are requested and allocated.
 @res course | HPC Carpentry lessons | https://www.hpc-carpentry.org/ | Further lessons on parallelism and workflows.
+@res video | Using nf-core configs in custom pipelines (bytesize) | https://www.youtube.com/watch?v=zgcrI_0SUgg | Reusing institutional configs for your own pipelines.
+@res video | How nf-core configs work (bytesize #2) | https://www.youtube.com/watch?v=cXBYusdjrc0 | Where cluster settings live and how they are combined.
+@res blog | Seqera blog | https://seqera.io/blog/ | Posts on running Nextflow on HPC and cloud at scale.
 
 @check I run Nextflow on SLURM with an executor config
 @check I keep the head job alive in a way my site allows
@@ -346,6 +431,8 @@ Write §conf/<yourcluster>.config§ for your cluster: SLURM executor, partition 
 @check workDir is on scratch and final outputs on project storage
 @check I request GPUs and control thread counts correctly
 @check I record versions, configs and reports with every cluster run
+@check I monitor scratch size and file counts and clean old runs safely
+@check I find retried tasks with §nextflow log -filter§
 `
 }
 });

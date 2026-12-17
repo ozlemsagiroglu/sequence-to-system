@@ -86,6 +86,34 @@ Open an interactive Python 3.12 shell in a container, with your current folder a
 docker run --rm -it -v "$PWD":/work -w /work python:3.12-slim python
 ~~~
 
+@ex
+In the terminal: pull the pinned samtools image, show its size, run it once, then remove the image and confirm it is gone.
+@hint
+§docker pull§, §docker images <name>§, §docker rmi§.
+@sol
+~~~bash
+img=quay.io/biocontainers/samtools:1.21--h50ea8bc_0
+docker pull "$img"
+docker images quay.io/biocontainers/samtools     # SIZE column
+docker run --rm "$img" samtools --version | head -1
+docker rmi "$img"
+docker images quay.io/biocontainers/samtools     # empty list now
+~~~
+
+@ex
+Your BAM files are in §data/§ under the current folder. Count the mapped reads of §data/S01.bam§ with samtools from a container and save the number to §results/S01.mapped.txt§ on your computer.
+@hint
+Mount the current folder, set the working directory, and use §samtools view -c -F 4§ (flag 4 = unmapped). Redirect outside or inside the container: both work if the path is mounted.
+@sol
+~~~bash
+mkdir -p results
+docker run --rm -v "$PWD":/data -w /data -u "$(id -u)":"$(id -g)" \
+  quay.io/biocontainers/samtools:1.21--h50ea8bc_0 \
+  samtools view -c -F 4 data/S01.bam > results/S01.mapped.txt
+cat results/S01.mapped.txt
+~~~
+Here the redirection §>§ is done by your own shell, so the file is written on your computer directly.
+
 @project
 Write §run_qc.sh§ that runs FastQC and then MultiQC on a folder of FASTQ files using only containers (no local installs), with pinned image tags and the §-u§ option. Note in a README which images and tags you used and where you found them.
 
@@ -94,6 +122,9 @@ Write §run_qc.sh§ that runs FastQC and then MultiQC on a folder of FASTQ files
 @res tool | BioContainers | https://biocontainers.pro/ | Search images for bioinformatics tools.
 @res tool | Seqera Containers | https://seqera.io/containers/ | Build an image from Conda or PyPI packages in seconds.
 @res docs | docker run reference | https://docs.docker.com/reference/cli/docker/container/run/ | Every option of docker run.
+@res video | Docker Tutorial for Beginners (TechWorld with Nana) | https://www.youtube.com/watch?v=3c-iBn73dDE | Three-hour full course; watch the first hour now.
+@res book | Docker Deep Dive (Nigel Poulton) | https://nigelpoulton.com/books/ | Clear, regularly updated book on Docker concepts.
+@res paper | Recommendations for packaging and containerizing bioinformatics software (2018) | https://doi.org/10.12688/f1000research.15140.2 | How BioContainers and Bioconda fit together.
 
 @check I can explain image, container, tag and registry
 @check I run a tool from a pinned BioContainers image
@@ -101,6 +132,7 @@ Write §run_qc.sh§ that runs FastQC and then MultiQC on a folder of FASTQ files
 @check I open a shell inside a container to look around
 @check I avoid §latest§ tags for analysis work
 @check I clean up unused images and containers
+@check I pull, list and remove images from the terminal without looking up the commands
 `,
 
 intermediate: String.raw`
@@ -216,6 +248,35 @@ apptainer exec --bind /scratch/$USER/proj:/data qc.sif \
   python -m src.qc_summary /data/counts.tsv
 ~~~
 
+@ex
+From the terminal, find the three largest layers of your image and the instruction that created each.
+@hint
+§docker history§ accepts §--human=false§ (sizes in bytes), §--no-trunc§ and a §--format§ template.
+@sol
+~~~bash
+docker history --human=false --no-trunc \
+  --format '{{.Size}}\t{{.CreatedBy}}' qc-summary:0.1.0 \
+  | sort -nr | head -3
+~~~
+The usual culprits are a package install without cache cleanup or a §COPY . .§ that pulled in data.
+
+@ex
+Lint your Dockerfile with hadolint (run it from its container), then fix two typical warnings: unpinned apt packages and pip caching.
+@hint
+hadolint reads the Dockerfile on standard input: §docker run --rm -i hadolint/hadolint < Dockerfile§. Rule DL3008 asks for apt version pins; DL3042 asks for §--no-cache-dir§.
+@sol
+~~~bash
+docker run --rm -i hadolint/hadolint < Dockerfile
+~~~
+~~~dockerfile
+# find the exact version with: apt-cache policy procps (inside the base image)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends procps=2:4.0.2-3 \
+ && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir -r requirements.txt
+~~~
+The version string above is an example; take the one §apt-cache policy§ reports for your base image. Re-run hadolint until it prints nothing.
+
 @project
 Containerise your QC summary script: Dockerfile with cached dependency layer, §.dockerignore§, pinned versions, a §--help§ entry point. Push it to GHCR with a version tag, then run it with Apptainer (on a cluster, or Apptainer inside WSL/Linux) and document both commands in the README.
 
@@ -224,6 +285,9 @@ Containerise your QC summary script: Dockerfile with cached dependency layer, §
 @res docs | Working with the GitHub Container registry | https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry | Login, push, visibility.
 @res docs | Apptainer user guide | https://apptainer.org/docs/user/latest/ | Pull, exec, bind and definition files.
 @res docs | micromamba Docker images | https://micromamba-docker.readthedocs.io/en/latest/ | Conda environments in containers.
+@res video | Container solution for HPC: Singularity/Apptainer (CECI) | https://www.youtube.com/watch?v=9015kJyMBcw | Apptainer on clusters explained by an HPC team.
+@res paper | Ten simple rules for writing Dockerfiles for reproducible data science (2020) | https://doi.org/10.1371/journal.pcbi.1008316 | Short, practical and research-focused.
+@res tool | hadolint | https://github.com/hadolint/hadolint | Dockerfile linter with explanations for every rule.
 
 @check I wrote a Dockerfile with dependencies cached before code
 @check I use a .dockerignore and keep secrets out of images
@@ -231,6 +295,8 @@ Containerise your QC summary script: Dockerfile with cached dependency layer, §
 @check I pushed a versioned image to GHCR
 @check I ran the same image with Apptainer using --bind
 @check I know where Apptainer caches images and how to move it
+@check I find large layers with §docker history§
+@check My Dockerfiles pass hadolint
 `,
 
 advanced: String.raw`
@@ -380,6 +446,32 @@ Which package provides §ps§ on Debian?
 @sol
 Add §procps§ to the image: §RUN apt-get update && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/*§. Then rebuild and bump the tag.
 
+@ex
+In the terminal, find the digest of the image you pushed as §ghcr.io/<username>/qc-summary:0.2.0§ and run the tool by digest instead of by tag.
+@hint
+After a pull, §docker inspect --format '{{index .RepoDigests 0}}' <image>§ prints §name@sha256:…§. §docker buildx imagetools inspect§ shows it without pulling.
+@sol
+~~~bash
+img=ghcr.io/<username>/qc-summary:0.2.0
+docker pull "$img"
+ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$img")
+echo "$ref"                       # ghcr.io/<username>/qc-summary@sha256:...
+docker run --rm "$ref" --help
+~~~
+Record §$ref§ in your analysis notes or Nextflow config; it identifies exactly these bytes.
+
+@ex
+Scan your image with Trivy from its container so that the command exits with an error when a critical vulnerability is found, and print that exit code.
+@hint
+Trivy needs access to the Docker daemon to read a local image (§-v /var/run/docker.sock:/var/run/docker.sock§). Options: §--severity CRITICAL --exit-code 1§.
+@sol
+~~~bash
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  aquasec/trivy image --severity CRITICAL --exit-code 1 qc-summary:0.2.0   # pin a Trivy tag in real use
+echo "exit code: $?"              # 0 = no critical findings, 1 = found some
+~~~
+The same exit code is what makes a CI job fail. Fix findings by updating the base image or the affected package, then scan again.
+
 @project
 Turn your QC tool image into a release process: multi-stage build, non-root user, pinned base by digest, multi-arch build in GitHub Actions on version tags, a Trivy scan that fails on critical issues, and a Nextflow module that uses the published image. Document in the README how to run it with Docker, Apptainer and Nextflow.
 
@@ -388,6 +480,9 @@ Turn your QC tool image into a release process: multi-stage build, non-root user
 @res docs | Nextflow containers | https://www.nextflow.io/docs/latest/container.html | Docker, Apptainer, Wave settings.
 @res tool | Trivy | https://trivy.dev/ | Open-source scanner for images and repositories.
 @res docs | Apptainer definition files | https://apptainer.org/docs/user/latest/definition_files.html | Every section of a .def file.
+@res video | Complete Docker Course: from beginner to pro (DevOps Directive) | https://www.youtube.com/watch?v=RqTEHSBrYFw | Later chapters cover multi-stage builds, security and CI.
+@res docs | OWASP Docker Security Cheat Sheet | https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html | Checklist of container hardening rules.
+@res blog | 10 Docker image security best practices (Snyk) | https://snyk.io/blog/10-docker-image-security-best-practices/ | Practical explanations with examples.
 
 @check I use multi-stage builds and a non-root user
 @check I can find and pin an image digest
@@ -395,6 +490,8 @@ Turn your QC tool image into a release process: multi-stage build, non-root user
 @check CI builds, scans and pushes my image on version tags
 @check My Nextflow processes each use one pinned tool container
 @check I can write and build an Apptainer definition file
+@check I run an image by digest from the terminal
+@check I scan images locally with Trivy and understand its exit code
 `
 }
 });

@@ -77,6 +77,36 @@ Current identity + direction + concrete tools.
 @sol
 "Bioinformatician building reproducible data pipelines in Nextflow and Python; moving into data engineering with SQL, dbt and cloud storage."
 
+@ex
+Create your profile repository entirely from the terminal with the GitHub CLI: make it, clone it, write the README, commit and push.
+@hint
+Log in once with §gh auth login§. §gh repo create <name> --public --add-readme --clone§ creates and clones in one step; the repository name must equal your user name.
+@sol
+~~~bash
+gh auth login                                   # once per computer
+gh repo create <username> --public --add-readme --clone \
+  --description "Profile README"
+cd <username>
+nano README.md                                  # write your profile text
+git add README.md
+git commit -m "Write profile README"
+git push
+gh repo view --web                              # open it in the browser to check
+~~~
+
+@ex
+Before making an old repository public, check it from the terminal for large files and likely secrets, including in its history.
+@hint
+§git ls-files§ lists tracked files; §du -h§ gives sizes. §git grep§ searches tracked files; §git log -p§ shows every past change.
+@sol
+~~~bash
+git ls-files -z | xargs -0 du -h | sort -h | tail -10        # largest tracked files
+git grep -n -I -i -E 'api[_-]?key|secret|password|token' || echo "nothing in current files"
+git log -p | grep -n -i -E 'api[_-]?key|secret|password|token' | head
+git log --all --format='%h %s' -- '*.env' '*.bam' '*.fastq.gz'   # were such files ever committed?
+~~~
+If anything sensitive appears in the history, revoke the secret first; then rewrite history (for example with git filter-repo) or publish a fresh repository without the old history.
+
 @project
 Create your profile README, pin 2–4 repositories (start with your terminal and Nextflow projects from this site), give each a description, topics, license and a README following the table above. Ask a friend who does not know the project to run it from the README alone and note where they got stuck.
 
@@ -84,6 +114,10 @@ Create your profile README, pin 2–4 repositories (start with your terminal and
 @res guide | Make a README | https://www.makeareadme.com/ | Short guide and template.
 @res tool | Choose a license | https://choosealicense.com/ | Plain-language comparison of licenses.
 @res docs | Pinning items to your profile | https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/pinning-items-to-your-profile | How to pin repositories.
+@res tool | GitHub CLI manual | https://cli.github.com/manual/ | Create repositories, releases and pull requests from the terminal.
+@res video | How to level up your GitHub profile README | https://www.youtube.com/watch?v=DWFs6aqknqw | Walkthrough from a basic to a polished profile.
+@res book | Show Your Work! (Austin Kleon) | https://austinkleon.com/show-your-work/ | Short book on sharing work in progress.
+@res paper | Ten simple rules for documenting scientific software (2018) | https://doi.org/10.1371/journal.pcbi.1006561 | What a good README and docs contain.
 
 @check My profile README states who I am, what I build and how to contact me
 @check I pinned 2–4 repositories with descriptions and topics
@@ -91,6 +125,7 @@ Create your profile README, pin 2–4 repositories (start with your terminal and
 @check Each pinned repo has a license and a .gitignore
 @check No private data or secrets in any public repository
 @check Someone else ran one of my projects from the README alone
+@check I create repositories and push to them from the terminal with git and gh
 `,
 
 intermediate: String.raw`
@@ -151,6 +186,44 @@ Packaging, citation, licence, version.
 @sol
 §pyproject.toml§ (dependencies, entry points), §LICENSE§, §CITATION.cff§, §CHANGELOG.md§, a tagged GitHub release archived on Zenodo for a DOI, and a §tests/§ folder run by CI.
 
+@ex
+Publish version §v0.1.0§ of a project from the terminal: an annotated tag, pushed, and a GitHub release with automatically generated notes.
+@hint
+§git tag -a§, §git push origin <tag>§, §gh release create <tag> --generate-notes§.
+@sol
+~~~bash
+git switch main && git pull
+git tag -a v0.1.0 -m "First public version"
+git push origin v0.1.0
+gh release create v0.1.0 --title "v0.1.0" --generate-notes
+gh release view v0.1.0
+~~~
+If the repository is connected to Zenodo, this release automatically receives a DOI.
+
+@ex
+Write a minimal §CITATION.cff§ for one project and validate it in the terminal.
+@hint
+Required keys: §cff-version§, §message§, §title§, §authors§. The §cffconvert§ Python package has a §--validate§ option.
+@sol
+~~~yaml
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "mini-qc-nf: a small Nextflow QC pipeline"
+version: 0.1.0
+date-released: 2026-12-01
+authors:
+  - family-names: "Yilmaz"
+    given-names: "Ayse"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+repository-code: "https://github.com/<username>/mini-qc-nf"
+license: MIT
+~~~
+~~~bash
+pip install cffconvert
+cffconvert --validate
+~~~
+Replace the example name and ORCID with your own. GitHub then shows a "Cite this repository" button.
+
 @project
 Finish one flagship project to "portfolio grade": pinned environment, tests, CI badge, release tag, case-study write-up with a result number and a figure. Publish a one-page site on GitHub Pages linking to it, your profile and your CV.
 
@@ -159,12 +232,17 @@ Finish one flagship project to "portfolio grade": pinned environment, tests, CI 
 @res docs | Citation File Format | https://citation-file-format.github.io/ | Make your repository citable.
 @res docs | Referencing and citing content (GitHub + Zenodo) | https://docs.github.com/en/repositories/archiving-a-github-repository/referencing-and-citing-content | Get a DOI for a GitHub release.
 @res practice | TidyTuesday datasets | https://github.com/rfordatascience/tidytuesday | Weekly open datasets for analysis projects.
+@res book | The Good Research Code Handbook | https://goodresearch.dev/ | Free, short book on organising research code into a clean project.
+@res paper | Ten simple rules for making research software more robust (2017) | https://doi.org/10.1371/journal.pcbi.1005412 | Checklist that doubles as a portfolio quality bar.
+@res docs | gh release create | https://cli.github.com/manual/gh_release_create | Releases from the terminal.
 
 @check I chose three flagship projects that match my target role
 @check Each flagship has pinned environment, tests and CI
 @check Each flagship has a case-study write-up with a measurable result
 @check I published a one-page personal site
 @check My projects have versioned releases
+@check I tag and publish releases from the terminal
+@check My flagship projects have a valid CITATION.cff
 `,
 
 advanced: String.raw`
@@ -216,6 +294,35 @@ What, why, how tested, related issue.
 @sol
 "Fixes #1234. The docs said §--min_len§ defaults to 20; the code uses 15 (§main.nf§ line 42). Updated the parameter table and the schema description. Checked by building the docs locally and running §nf-core pipelines lint§."
 
+@ex
+Find open "good first issue" tickets in Python projects from the terminal, without opening a browser.
+@hint
+§gh search issues§ supports §--label§, §--state§, §--language§ and §--limit§.
+@sol
+~~~bash
+gh search issues --label "good first issue" --state open --language python --limit 20
+gh search issues --label "good first issue" --state open --owner nf-core --limit 20
+gh issue view <number> --repo <owner/repo>      # read one in the terminal
+~~~
+
+@ex
+Make a documentation pull request to a project entirely from the terminal: fork, clone, branch, commit, push and open the pull request.
+@hint
+§gh repo fork <owner/repo> --clone§ sets up §origin§ (your fork) and §upstream§. §gh pr create --fill§ uses your commit message as the description.
+@sol
+~~~bash
+gh repo fork <owner>/<repo> --clone
+cd <repo>
+git switch -c docs-fix-min-len
+nano docs/usage.md                     # make the change
+git add docs/usage.md
+git commit -m "docs: correct default of --min_len (15, not 20)"
+git push -u origin docs-fix-min-len
+gh pr create --fill --repo <owner>/<repo>
+gh pr view --web
+~~~
+Follow the project's CONTRIBUTING file: some projects want pull requests against a §dev§ branch (add §--base dev§).
+
 @project
 Get one pull request merged into an external open-source project and publish one write-up (blog post, talk or long README) about a flagship project. Add both to your profile and CV.
 
@@ -223,11 +330,17 @@ Get one pull request merged into an external open-source project and publish one
 @res guide | How to contribute to open source | https://opensource.guide/how-to-contribute/ | Finding projects and making a first contribution.
 @res practice | Good first issues | https://goodfirstissue.dev/ | Curated beginner-friendly issues.
 @res docs | GitHub flow | https://docs.github.com/en/get-started/using-github/github-flow | Branch, pull request, review, merge.
+@res practice | First Contributions | https://github.com/firstcontributions/first-contributions | Rehearse the fork → branch → pull request flow on a practice repository.
+@res book | Working in Public (Nadia Eghbal) | https://press.stripe.com/working-in-public | How open-source communities and maintainers actually work.
+@res blog | Learn in public (swyx) | https://www.swyx.io/learn-in-public | The classic essay on sharing what you learn.
 
 @check I had at least one pull request merged into an external project
 @check I published a write-up or gave a talk about my work
 @check I review and update my portfolio monthly
 @check My profile shows recent, meaningful work rather than empty activity
+@check I search issues and open pull requests from the terminal with gh
+@check I keep my fork in sync with the upstream project
+@check I follow a project's CONTRIBUTING guide before opening a pull request
 `
 }
 });
@@ -292,6 +405,25 @@ Use the translation table.
 @sol
 "Maintained the lab's variant-calling workflow" → "Maintained a production batch data pipeline processing 2 TB/month with automated QC checks."
 
+@ex
+You saved 20 job ads as text files in §ads/§. In the terminal, count how many ads mention each of these skills: sql, python, airflow, dbt, spark, docker, aws, gcp, azure.
+@hint
+§grep -l§ lists files that match, §-i§ ignores case, §-w§ matches whole words. Loop over the skills and count files with §wc -l§.
+@sol
+~~~bash
+for s in sql python airflow dbt spark docker aws gcp azure; do
+  printf "%-8s %s\n" "$s" "$(grep -l -i -w "$s" ads/*.txt | wc -l)"
+done | sort -k2,2nr
+~~~
+Counting files (not all matches) answers "how many ads ask for it", which is what matters.
+
+@ex
+Write the three-line summary at the top of your CV for your main target role.
+@hint
+Line 1: who you are now and where you are heading. Line 2: proof (scale, tools). Line 3: what you want to do next.
+@sol
+"Bioinformatician with 4 years building and running genomics data pipelines (Nextflow, Python, SLURM). Processed 2,000+ sequencing samples with containerised, tested workflows and automated QC. Looking to apply this to data engineering: reliable ingestion, SQL modelling and cloud pipelines."
+
 @project
 Create a "target role" document: chosen role(s), skills matrix from 20 job ads (have / partly / missing), your 10 strongest bullet points rewritten in the action–result pattern, and the three topics on this site you will study next.
 
@@ -299,12 +431,16 @@ Create a "target role" document: chosen role(s), skills matrix from 20 job ads (
 @res guide | roadmap.sh: data engineer | https://roadmap.sh/data-engineer | Skill map for comparison with job ads.
 @res guide | roadmap.sh: AI engineer | https://roadmap.sh/ai-engineer | Skill map for LLM/agent roles.
 @res guide | Harvard career services: resume guide | https://careerservices.fas.harvard.edu/resources/create-a-strong-resume/ | Action verbs and formatting examples.
+@res book | Build a Career in Data Science (Robinson & Nolis) | https://www.manning.com/books/build-a-career-in-data-science | Job search, interviews and the first months in a data role.
+@res video | What is a data pipeline? (ByteByteGo) | https://www.youtube.com/watch?v=kGT4PcTEPP8 | Vocabulary data teams use, in a few minutes.
 
 @check I chose one or two target roles
 @check I built a skills matrix from at least 20 real job ads
 @check I can describe my bioinformatics work in data-team language
 @check My CV bullets follow action + tool + result
 @check My skills list only contains things I can discuss in an interview
+@check I count skills across saved job ads with a terminal loop
+@check My CV starts with a three-line summary aimed at my target role
 `,
 
 intermediate: String.raw`
@@ -368,6 +504,47 @@ Current identity + target + 3–4 core skills.
 @sol
 "Bioinformatics data engineer: Python, SQL, Nextflow, Docker, AWS. Building reliable, tested data pipelines."
 
+@ex
+Timed Bash screen (5 minutes), in the terminal: print the three most common read lengths in §reads.fastq.gz§ with how often each occurs.
+@hint
+Sequence lines are every 4th line starting at line 2: §awk 'NR % 4 == 2'§. Then §sort | uniq -c | sort -nr§.
+@sol
+~~~bash
+zcat reads.fastq.gz | awk 'NR % 4 == 2 { print length($0) }' \
+  | sort -n | uniq -c | sort -k1,1nr | head -3
+~~~
+Say out loud why §sort§ must come before §uniq -c§: §uniq§ only collapses adjacent identical lines.
+
+@ex
+Timed Python screen (10 minutes): given a list of dictionaries like §{"sample": "S01", "condition": "treated", "reads": 1200000}§, return the total reads per condition, sorted from largest to smallest, and skip records with missing reads. Run it from a file in the terminal.
+@hint
+A §dict§ (or §collections.Counter§) for totals; §sorted(..., key=..., reverse=True)§. Test with a tiny list including one bad record.
+@sol
+~~~python
+# screen.py
+from collections import Counter
+
+def reads_per_condition(records):
+    totals = Counter()
+    for r in records:
+        if r.get("reads") is None:
+            continue
+        totals[r["condition"]] += r["reads"]
+    return sorted(totals.items(), key=lambda kv: kv[1], reverse=True)
+
+if __name__ == "__main__":
+    data = [
+        {"sample": "S01", "condition": "treated", "reads": 1_200_000},
+        {"sample": "S02", "condition": "control", "reads": 900_000},
+        {"sample": "S03", "condition": "treated", "reads": 1_100_000},
+        {"sample": "S04", "condition": "control", "reads": None},
+    ]
+    print(reads_per_condition(data))   # [('treated', 2300000), ('control', 900000)]
+~~~
+~~~bash
+python screen.py
+~~~
+
 @project
 Produce a one-page base CV and two tailored versions for two real job ads. Write six STAR stories. Do three timed practice screens (SQL or Python) and note what you need to revise.
 
@@ -375,11 +552,17 @@ Produce a one-page base CV and two tailored versions for two real job ads. Write
 @res practice | SQLZoo | https://sqlzoo.net/wiki/SQL_Tutorial | Free interactive SQL practice, from SELECT to window functions.
 @res practice | DataLemur | https://datalemur.com/ | SQL and data interview questions from real companies.
 @res practice | StrataScratch | https://www.stratascratch.com/ | Data analyst and engineer interview problems.
+@res book | Ace the Data Science Interview | https://www.acethedatascienceinterview.com/ | Question bank with SQL, statistics, product and behavioural questions.
+@res video | The STAR method explained | https://www.youtube.com/watch?v=ofywQY7_Y4E | How to structure behavioural answers, with examples.
+@res course | Mode SQL tutorial | https://mode.com/sql-tutorial | Free SQL course from basics to window functions, in an analyst setting.
 
 @check I have a one-page base CV and tailor it per application
 @check I prepared six STAR stories with numeric results
 @check I solved timed SQL problems with window functions
 @check I can explain every line of my CV in depth
+@check I solved timed Bash and Python screens in the terminal, explaining my reasoning aloud
+@check I practise screens without autocomplete or AI assistance
+@check I tailored my CV for at least two real job ads
 `,
 
 advanced: String.raw`
@@ -436,6 +619,29 @@ Enthusiasm, number, reason, flexibility.
 @sol
 "Thank you, I'm excited about the role and the team. Based on the responsibilities and market data for data engineers in this city, I was expecting a base salary around X. Is there flexibility to reach that? I'm also open to discussing other parts of the package, such as the learning budget or remote days."
 
+@ex
+Outline (bullet points only) a design for: "A RAG assistant that answers lab members' questions about our wet-lab and analysis protocols."
+@hint
+Same structure: clarify, high-level design, data model, reliability, trade-offs, evaluation. Think about permissions and citations.
+@sol
+Clarify: ~30 users, ~400 protocol documents (PDF, Markdown), answers must cite the protocol and version; some documents are restricted. Design: ingestion job that extracts text, splits by section headings, stores chunks with metadata (protocol id, version, section, access group) and embeddings in a vector store; retrieval with hybrid search (keyword + vector) filtered by the user's access group; LLM answers only from retrieved chunks with citations. Reliability: re-index on document change, keep old versions searchable but labelled, log questions and answers. Trade-offs: managed vector database vs Postgres with pgvector (small scale: pgvector is enough). Evaluation: 50 real questions with expected source sections; measure retrieval hit rate and answer correctness before each change.
+
+@ex
+Before you submit a take-home, prove from the terminal that a stranger can run it: a fresh clone in a temporary folder, the one-command run, the tests and the linter.
+@hint
+§mktemp -d§ gives an empty folder; clone with §git clone§; use the commands from your own README, exactly as written.
+@sol
+~~~bash
+tmp=$(mktemp -d)
+git clone https://github.com/<username>/<take-home-repo>.git "$tmp/check"
+cd "$tmp/check"
+make run          # or the single command your README promises
+make test         # or: pytest -q
+ruff check .      # or your linter
+git status        # nothing generated should be left untracked by mistake
+~~~
+If anything fails here, it would have failed for the reviewer too: fix the README or the code, then repeat.
+
 @project
 Do a mock take-home under a time box (for example a small ETL with tests and a README), and ask someone to review it. Practise two design interviews out loud. Have five informational conversations with people in your target role and write down what you learned.
 
@@ -443,11 +649,17 @@ Do a mock take-home under a time box (for example a small ETL with tests and a R
 @res book | Designing Data-Intensive Applications (Kleppmann) | https://dataintensive.net/ | The standard reference for data-system design discussions.
 @res guide | System design primer | https://github.com/donnemartin/system-design-primer | Free design-interview fundamentals.
 @res community | dbt Community | https://www.getdbt.com/community | Slack and meetups for analytics and data engineers.
+@res blog | Salary negotiation: make more money, be more valued (Patrick McKenzie) | https://www.kalzumeus.com/2012/01/23/salary-negotiation/ | The best-known essay on negotiating offers.
+@res video | ByteByteGo system design channel | https://www.youtube.com/@ByteByteGo | Short animated explanations of system design building blocks.
+@res tool | levels.fyi | https://www.levels.fyi/ | Crowd-sourced compensation data by company, level and location.
 
 @check I delivered a take-home with README, tests and one-command run
 @check I can structure a data or LLM system design answer out loud
 @check I had at least five informational conversations
 @check I researched salary ranges and can negotiate politely
+@check I verify every take-home from a fresh clone in the terminal before submitting
+@check I outlined at least two design answers in writing, including evaluation
+@check I keep a list of people I spoke to and follow up after a few weeks
 `
 }
 });

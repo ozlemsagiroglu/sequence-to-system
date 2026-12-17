@@ -100,13 +100,43 @@ def grade_genes(pred, gold):
     return precision, recall
 ~~~
 
+@ex
+**Terminal.** Before running anything, check your test set file §evals/extract.jsonl§ from the shell: is every line valid JSON, how many cases are there, how many expect an unknown (null) organism, and are any ids duplicated?
+@hint
+§jq -c . file > /dev/null§ fails with a line number on the first invalid line. §jq -r 'select(...)'§ filters; §sort | uniq -d§ prints only duplicated lines.
+@sol
+~~~bash
+jq -c . evals/extract.jsonl > /dev/null && echo "all lines are valid JSON"
+wc -l < evals/extract.jsonl                                             # number of cases
+jq -r 'select(.expected.organism == null) | .id' evals/extract.jsonl | wc -l
+jq -r '.id' evals/extract.jsonl | sort | uniq -d                        # duplicated ids (should print nothing)
+~~~
+A broken line or a duplicated id silently changes every score you compute later, so make these four commands the first lines of your eval script.
+
+@ex
+**Terminal.** You saved per-case results before and after a prompt change as §results_before.jsonl§ and §results_after.jsonl§ (lines like §{"id": "abs-017", "organism": true}§). List the cases whose organism result changed, and in which direction, using §jq§, §sort§, §join§ and §awk§.
+@hint
+Turn each file into sorted §id<TAB>true/false§ lines, then §join -t $'\t'§ them on the id and print rows where the two columns differ.
+@sol
+~~~bash
+jq -r '[.id, .organism] | @tsv' results_before.jsonl | sort > before.tsv
+jq -r '[.id, .organism] | @tsv' results_after.jsonl  | sort > after.tsv
+
+join -t $'\t' before.tsv after.tsv \
+  | awk -F'\t' '$2 != $3 { print $1, ($3 == "true" ? "FIXED" : "BROKE") }'
+~~~
+The overall score hides this: "+1 case" can be three fixes and two new breaks. Reading the broken cases is where the next improvement comes from.
+
 @project
 Build §evals/§ for your LLM extractor or classifier: a JSON-lines test set of 50 real cases, code graders per field, a script that prints per-field accuracy (and precision/recall where relevant) and saves results with a timestamp and prompt version. Change the prompt once, rerun, and write a short note on which cases improved and which got worse.
 
 @res docs | Define success criteria and build evaluations (Anthropic) | https://platform.claude.com/docs/en/test-and-evaluate/develop-tests | Designing test cases and graders.
-@res article | Your AI product needs evals (Hamel Husain) | https://hamel.dev/blog/posts/evals/ | Practical, widely cited guide.
+@res blog | Your AI product needs evals (Hamel Husain) | https://hamel.dev/blog/posts/evals/ | Practical, widely cited guide.
 @res docs | scikit-learn: classification metrics | https://scikit-learn.org/stable/modules/model_evaluation.html#classification-metrics | Precision, recall, F1 and confusion matrices.
 @res course | Anthropic courses: prompt evaluations | https://github.com/anthropics/courses/tree/master/prompt_evaluations | Notebooks from code graders to model graders.
+@res video | The confusion matrix (StatQuest) | https://www.youtube.com/watch?v=Kdsp6soqA7o | Short, clear explanation of the table behind precision and recall.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Chapters 3 and 4 cover evaluation methods and building an evaluation pipeline.
+@res blog | Task-specific LLM evals that do and don't work (Eugene Yan) | https://eugeneyan.com/writing/evals/ | Which metrics work for classification, extraction and summaries.
 
 @check My test set uses real inputs, edge cases and "unknown" cases
 @check I write labels before looking at model outputs
@@ -114,6 +144,8 @@ Build §evals/§ for your LLM extractor or classifier: a JSON-lines test set of 
 @check I can compute and interpret precision, recall and accuracy
 @check I rerun the same eval before and after every change and save results
 @check I keep some cases aside so I do not overfit the prompt to the test set
+@check I validate a test-set file from the terminal (valid JSON, counts, duplicate ids) before using it
+@check I list fixed and broken cases between two runs instead of only comparing totals
 `,
 
 intermediate: String.raw`
@@ -245,14 +277,47 @@ jobs:
           ANTHROPIC_API_KEY: $\{{ secrets.ANTHROPIC_API_KEY }}
 ~~~
 
+@ex
+**Terminal.** Run your paid eval from the terminal, save the full output in a timestamped log, then re-run only the tests that failed last time, and finally a single case whose id contains §abs-017§.
+@hint
+§tee§ writes to the screen and a file at once; §$(date +%Y%m%d-%H%M)§ makes a timestamp. pytest options: §--lf§ (last failed), §-k expression§ (select by name), §-q§ (quiet).
+@sol
+~~~bash
+mkdir -p evals/runs
+pytest -m llm -q 2>&1 | tee "evals/runs/$(date +%Y%m%d-%H%M).log"
+pytest -m llm --lf -q          # only the tests that failed in the previous run
+pytest -m llm -k abs-017 -q    # one case (works when cases are parametrised with ids)
+~~~
+§--lf§ makes fixing a failure cheap: you pay for one or two model calls instead of the whole set. The timestamped logs are your history of what the eval said and when.
+
+@ex
+**Terminal.** Measure run-to-run variation: run §python run_eval.py --prompt v2§ five times, each run appending one JSON line such as §{"prompt": "v2", "pass_rate": 0.86}§ to §evals/repeats.jsonl§. Then, with §jq§, print per prompt version the number of runs, the mean, the minimum and the maximum pass rate.
+@hint
+A §for i in 1 2 3 4 5; do ... >> file; done§ loop, then §jq -s 'group_by(.prompt) | map({...})'§ with §add / length§, §min§ and §max§.
+@sol
+~~~bash
+for i in 1 2 3 4 5; do
+  python run_eval.py --prompt v2 >> evals/repeats.jsonl
+done
+
+jq -s 'group_by(.prompt)
+       | map({prompt: .[0].prompt, runs: length,
+              mean: ((map(.pass_rate) | add) / length),
+              min:  (map(.pass_rate) | min),
+              max:  (map(.pass_rate) | max)})' evals/repeats.jsonl
+~~~
+If the range for one version (min to max) is wider than the difference between two versions, you have not shown that either is better.
+
 @project
 Extend your §evals/§ with an LLM-judged quality criterion, a validated judge (agreement and kappa against 40 of your own labels, with the disagreements discussed in the README), repeated runs with confidence intervals, and a CI job that runs on prompt changes. Show a table of three prompt versions with scores and intervals.
 
 @res docs | Using LLM-based grading (Anthropic) | https://platform.claude.com/docs/en/test-and-evaluate/develop-tests | Code, human and model graders compared.
 @res docs | Inspect | https://inspect.aisi.org.uk/ | Open-source evaluation framework from the UK AI Security Institute.
 @res docs | promptfoo | https://www.promptfoo.dev/docs/intro/ | Config-driven evals and assertions across providers.
-@res article | Creating a LLM-as-a-Judge that drives business results (Hamel Husain) | https://hamel.dev/blog/posts/llm-judge/ | Step-by-step judge building and validation.
+@res blog | Creating a LLM-as-a-Judge that drives business results (Hamel Husain) | https://hamel.dev/blog/posts/llm-judge/ | Step-by-step judge building and validation.
 @res paper | Zheng et al. 2023: Judging LLM-as-a-Judge | https://arxiv.org/abs/2306.05685 | Known judge biases and how to measure them.
+@res paper | Who validates the validators? (Shankar et al., 2024) | https://arxiv.org/abs/2404.12272 | Aligning LLM judges with human judgement, and why criteria drift.
+@res blog | Evaluating the effectiveness of LLM-evaluators (Eugene Yan) | https://eugeneyan.com/writing/llm-evaluators/ | Survey of judge techniques and how well they agree with people.
 
 @check I write rubrics with concrete, mostly binary criteria and reasoning before verdict
 @check I validated my judge against my own labels and read the disagreements
@@ -260,6 +325,8 @@ Extend your §evals/§ with an LLM-judged quality criterion, a validated judge (
 @check I repeat runs and report intervals before claiming an improvement
 @check Prompt changes trigger the eval in CI
 @check I know at least two eval frameworks and when my own scripts are enough
+@check I run paid evals from the terminal, keep timestamped logs and re-run only failures
+@check I measure run-to-run variation before comparing two versions
 `,
 
 advanced: String.raw`
@@ -345,14 +412,56 @@ Follow the six questions above.
 @sol
 Example: supports self-service help; errors waste compute or break rules. Success: at least 85 % correct on a 60-question set from real help-desk tickets, under 5 % confident wrong answers, 100 % refusal to share credentials. Cases: tickets from the last year, labelled by the admin. Graders: code for commands and paths, validated judge for explanations, admin review of 10 % weekly. Baselines: the current wiki search. Monitoring: thumbs up/down, weekly trace review, rollback if wrong-answer rate exceeds 10 %.
 
+@ex
+**Terminal.** Write §run_tasks.sh§: for each folder in §tasks/§ (containing §fixture/§, §prompt.txt§ and §check.sh§), copy the fixture into a fresh temporary directory, run your agent there, run the check, append §task<TAB>pass|fail§ to §results.tsv§, and always delete the temporary directory, even if the agent crashes.
+@hint
+§mktemp -d§ creates the directory; a §trap '...' EXIT§ inside a subshell §( ... )§ cleans up per task; §cp -r fixture/. "$work"§ copies the contents.
+@sol
+~~~bash
+#!/usr/bin/env bash
+set -uo pipefail                      # no -e: a failing task must not stop the loop
+: > results.tsv
+for t in tasks/*/; do
+  name=$(basename "$t")
+  (
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    cp -r "$t/fixture/." "$work"
+    python agent.py --cwd "$work" "$(cat "$t/prompt.txt")" > "logs/$name.txt" 2>&1
+    if (cd "$work" && bash "$OLDPWD/$t/check.sh"); then r=pass; else r=fail; fi
+    printf '%s\t%s\n' "$name" "$r" >> results.tsv
+  )
+done
+cut -f2 results.tsv | sort | uniq -c
+~~~
+Create §logs/§ first (§mkdir -p logs§). Each task starts from an identical copy, so runs cannot contaminate each other, and the per-task log is what you read when a task fails.
+
+@ex
+**Terminal.** Mine your production traces for new test cases. From §traces.jsonl§ (one line per step with §run_id§, §step§ and an §error§ field that is null when the step succeeded), write the ids of runs that took more than 20 steps or hit any tool error to §candidates.txt§. Then check that the canary string never appears in any log file.
+@hint
+§jq -s 'group_by(.run_id) | map(select(...)) | map(.[0].run_id) | .[]'§; inside §select§ use §length > 20§ and §any(.[]; .error != null)§. For the canary, §grep -l§ lists files that contain a match.
+@sol
+~~~bash
+jq -r -s 'group_by(.run_id)
+          | map(select(length > 20 or any(.[]; .error != null)))
+          | map(.[0].run_id) | .[]' traces.jsonl > candidates.txt
+wc -l < candidates.txt
+
+grep -l 'CANARY-7f3a' logs/*.jsonl && echo "LEAK FOUND" || echo "no canary in logs"
+~~~
+Read each candidate run, write down the failure mode in plain words, and add a labelled case for it to the eval set. This is the trace-to-test loop from the lesson, done with two commands.
+
 @project
 Create an evaluation suite for your agent or RAG project: 20 outcome-checked tasks in disposable environments, trajectory and cost metrics over repeated runs, a red-team set of at least 10 cases with code graders, tracing of every run, and the one-page evaluation plan. Publish the results table and a short "known failure modes" section in the README.
 
-@res article | Demystifying evals for AI agents (Anthropic) | https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents | Designing tasks, graders and metrics for agents.
+@res blog | Demystifying evals for AI agents (Anthropic) | https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents | Designing tasks, graders and metrics for agents.
 @res docs | Inspect: agent evaluations | https://inspect.aisi.org.uk/agents.html | Sandboxed agent tasks and scoring.
-@res guide | OWASP Top 10 for LLM Applications | https://genai.owasp.org/llm-top-10/ | Threat categories to turn into red-team tests.
+@res docs | OWASP Top 10 for LLM Applications | https://genai.owasp.org/llm-top-10/ | Threat categories to turn into red-team tests.
 @res docs | promptfoo red teaming | https://www.promptfoo.dev/docs/red-team/ | Automated adversarial test generation.
 @res docs | OpenTelemetry semantic conventions for GenAI | https://opentelemetry.io/docs/specs/semconv/gen-ai/ | Standard names for model and tool spans.
+@res tool | Langfuse documentation | https://langfuse.com/docs | Open-source tracing and evaluation for LLM applications.
+@res blog | A field guide to rapidly improving AI products (Hamel Husain) | https://hamel.dev/blog/posts/field-guide/ | Error analysis, data viewers and turning traces into improvements.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Evaluating agents, monitoring and user feedback in production.
 
 @check I evaluate agents on outcomes, trajectories, cost and repeated-run robustness
 @check Agent tasks run in disposable environments with code-based checks
@@ -360,6 +469,8 @@ Create an evaluation suite for your agent or RAG project: 20 outcome-checked tas
 @check I run red-team cases for injection, leakage and unsafe actions with code graders
 @check I write an evaluation plan with thresholds and baselines before building
 @check I keep architectural defences even when red-team tests pass
+@check I run agent tasks in throwaway directories from a shell script that always cleans up
+@check I find candidate failure cases in traces with jq and add them to the eval set
 `
 }
 });

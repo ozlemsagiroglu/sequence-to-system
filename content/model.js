@@ -101,6 +101,37 @@ LEFT JOIN patients p USING (patient_id)
 WHERE p.patient_id IS NULL;
 ~~~
 
+@ex
+**In the terminal:** create a database file §lab.duckdb§ from §patients.csv§ and §samples.csv§ using only the DuckDB CLI, then list the tables and show the column types of §samples§.
+@hint
+§duckdb lab.duckdb§ opens (or creates) a file. Several statements can come from a here-document. Dot-commands such as §.tables§ work there too.
+@sol
+~~~bash
+duckdb lab.duckdb <<'SQL'
+CREATE OR REPLACE TABLE patients AS SELECT * FROM read_csv('patients.csv');
+CREATE OR REPLACE TABLE samples  AS SELECT * FROM read_csv('samples.csv');
+.tables
+DESCRIBE samples;
+SQL
+~~~
+§CREATE OR REPLACE§ makes the script safe to run again. Check that the detected types are what you expect (for example §rin§ as §DOUBLE§, not §VARCHAR§).
+
+@ex
+**In the terminal:** profile §samples§ with one command, then check the primary key and write any orphan samples (no matching patient) to §orphans.csv§. Finally count the orphans with a shell tool.
+@hint
+§SUMMARIZE samples§ shows min, max, null percentage and approximate distinct counts per column. The §-csv§ flag makes the CLI print CSV, which you can redirect with §>§.
+@sol
+~~~bash
+duckdb lab.duckdb -c "SUMMARIZE samples"
+duckdb lab.duckdb -c "SELECT sample_id, count(*) AS n FROM samples GROUP BY sample_id HAVING n > 1"
+duckdb lab.duckdb -csv -c "
+  SELECT s.* FROM samples s
+  LEFT JOIN patients p USING (patient_id)
+  WHERE p.patient_id IS NULL" > orphans.csv
+tail -n +2 orphans.csv | wc -l        # skip the header line
+~~~
+The duplicate query must print no rows. Any orphan is a foreign-key problem to fix in the source or in your cleaning script.
+
 @project
 Take a real messy spreadsheet from your work (or a public metadata sheet from GEO/SRA). Write down the grain, draw the normalised tables, create them in DuckDB with keys and checks, and load the data. Document every value you had to fix. Then design (on paper) a star schema for one analytical question.
 
@@ -109,6 +140,9 @@ Take a real messy spreadsheet from your work (or a public metadata sheet from GE
 @res docs | Kimball dimensional modelling techniques | https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/ | Free glossary of every technique (grain, facts, dimensions, SCDs).
 @res course | Data Engineering Zoomcamp: data warehouse | https://github.com/DataTalksClub/data-engineering-zoomcamp/tree/main/03-warehouses-lakehouses | Warehouses, lakehouses, partitioning and clustering.
 @res book | Use The Index, Luke | https://use-the-index-luke.com/ | Free book on how indexes and query plans make SQL fast.
+@res blog | Kimball: the four-step dimensional design process | https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/four-4-step-design-process/ | Business process, grain, dimensions, facts: in that order.
+@res video | DuckDB on YouTube | https://www.youtube.com/@duckdb | Official talks and demos, including DuckCon conference sessions.
+@res tool | DuckDB command-line client | https://duckdb.org/docs/stable/clients/cli/overview.html | Dot-commands, output modes and running SQL files from the shell.
 
 @check I state the grain of every table before building it
 @check I can define primary, foreign and composite keys
@@ -116,6 +150,7 @@ Take a real messy spreadsheet from your work (or a public metadata sheet from GE
 @check I can explain OLTP versus OLAP
 @check I can sketch a star schema with one fact and several dimensions
 @check I load CSV or Parquet into DuckDB and query it
+@check I build and check a DuckDB database from the terminal with §SUMMARIZE§ and key queries
 `,
 
 intermediate: String.raw`
@@ -287,6 +322,31 @@ Think about where computation happens for a view.
 @sol
 Every query re-runs the whole chain of five views. Materialise the mart as a §table§ (rebuilt on each §dbt build§, e.g. nightly) or as §incremental§ if it is large. "Stale" probably means the underlying raw data is not being refreshed: add a source freshness check.
 
+@ex
+**In the terminal:** using dbt's node selection, (a) list every model downstream of §stg_lims__samples§, (b) build only the staging folder, and (c) print the compiled SQL of §dim_sample§ with all Jinja resolved.
+@hint
+§dbt ls -s model+§ lists a model and its children. §-s path:models/staging§ selects a folder. §dbt compile§ writes SQL to §target/compiled/§.
+@sol
+~~~bash
+dbt ls -s stg_lims__samples+ --resource-type model
+dbt build -s path:models/staging
+dbt compile -s dim_sample
+cat target/compiled/lab_dbt/models/marts/dim_sample.sql
+~~~
+Reading the compiled SQL is the fastest way to debug a model: you see exactly which tables §ref()§ and §source()§ resolved to.
+
+@ex
+**In the terminal:** §dbt build§ fails because the §unique§ test on §dim_sample.sample_id§ finds duplicates. Find the offending rows without opening a notebook, then explain the most likely cause.
+@hint
+§dbt show --inline "..."§ runs an ad hoc query through dbt (so §ref()§ works). Alternatively query the DuckDB file directly after dbt has finished.
+@sol
+~~~bash
+dbt test -s dim_sample                       # see which test failed
+dbt show --inline "select sample_id, count(*) as n from {{ ref('dim_sample') }} group by 1 having count(*) > 1"
+duckdb lab.duckdb -c "select * from dim_sample where sample_id in (select sample_id from dim_sample group by 1 having count(*) > 1) order by sample_id"
+~~~
+Typical cause: the join to patients fans out because §stg_lims__patients§ has more than one row per §patient_id§ (for example the same patient exported twice). Fix it in staging (deduplicate) and add a §unique§ test on §stg_lims__patients.patient_id§ so it cannot happen silently again.
+
 @project
 Build a dbt-duckdb project on your normalised data from the beginner project (or a public dataset such as NYC taxi trips or an expression matrix in long format). Sources, staging, one intermediate and two marts (§dim_*§ and §fct_*§), at least 10 tests including one singular test, descriptions for every mart column, and a screenshot of the lineage graph in the README.
 
@@ -295,6 +355,9 @@ Build a dbt-duckdb project on your normalised data from the beginner project (or
 @res docs | dbt best practices: how we structure our projects | https://docs.getdbt.com/best-practices/how-we-structure/1-guide-overview | The staging, intermediate and marts convention used here.
 @res docs | dbt-duckdb adapter | https://github.com/duckdb/dbt-duckdb | Setup and DuckDB-specific features (reading Parquet, external tables).
 @res docs | dbt-utils package | https://hub.getdbt.com/dbt-labs/dbt_utils/latest/ | Surrogate keys, combination tests and many helpers.
+@res blog | Building a Kimball dimensional model with dbt (dbt blog) | https://docs.getdbt.com/blog/kimball-dimensional-model | Step-by-step star schema built with dbt and DuckDB.
+@res practice | jaffle_shop_duckdb | https://github.com/dbt-labs/jaffle_shop_duckdb | Small self-contained dbt project on DuckDB to clone, run and break.
+@res course | Data Engineering Zoomcamp: analytics engineering | https://github.com/DataTalksClub/data-engineering-zoomcamp/tree/main/04-analytics-engineering | dbt module with video lectures and homework.
 
 @check I can set up a dbt project and connect it to DuckDB
 @check I separate staging, intermediate and mart models
@@ -303,6 +366,7 @@ Build a dbt-duckdb project on your normalised data from the beginner project (or
 @check I choose view, table or ephemeral materialisation deliberately
 @check I generate docs and can read the lineage graph
 @check I can explain when a surrogate key is useful
+@check I select, compile and debug dbt models from the command line
 `,
 
 advanced: String.raw`
@@ -417,6 +481,37 @@ Match the strengths in the comparison table.
 @sol
 (a) star schema: §fct_run§ with dimensions for instrument, date, project. (b) one wide table, one row per sample, built from the marts, with features computed only from data available before the label time (no leakage). (c) Data Vault in the integration layer, with star schema marts on top for consumers.
 
+@ex
+**In the terminal:** watch SCD type 2 happen. Run the patients snapshot, change one patient's diagnosis in the raw table with the DuckDB CLI, run the snapshot again and show both versions of that patient.
+@hint
+Close any open DuckDB session first: a DuckDB file accepts only one writing process at a time. With dbt-duckdb, snapshots land in the target schema (§main§) unless you configure another one.
+@sol
+~~~bash
+dbt snapshot
+duckdb lab.duckdb -c "UPDATE raw.patients SET diagnosis = 'T2D', updated_at = now() WHERE patient_id = 'P01'"
+dbt snapshot
+duckdb lab.duckdb -c "
+  SELECT patient_id, diagnosis, dbt_valid_from, dbt_valid_to
+  FROM main.patients_snapshot
+  WHERE patient_id = 'P01'
+  ORDER BY dbt_valid_from"
+~~~
+You should see two rows: the old diagnosis with a filled §dbt_valid_to§, and the new one with §dbt_valid_to§ null (the current version).
+
+@ex
+**In the terminal:** simulate "slim CI" locally. Save the artifacts of a full build as the production state, change one staging model, then list and build only the modified models and everything downstream of them.
+@hint
+dbt writes §manifest.json§ to §target/§. Copy it somewhere else as the reference state; §state:modified+§ compares the current project with that state.
+@sol
+~~~bash
+dbt build                                   # full build = "production"
+rm -rf prod-artifacts && cp -r target prod-artifacts
+# ... edit models/staging/stg_lims__samples.sql ...
+dbt ls -s state:modified+ --state prod-artifacts
+dbt build -s state:modified+ --defer --state prod-artifacts
+~~~
+§--defer§ lets unchanged parents resolve to the production objects, so only the edited model and its children are rebuilt. This is exactly what a CI job does with the production manifest.
+
 @project
 Extend your dbt project: a snapshot (SCD 2) on one dimension with a point-in-time join, an incremental fact with a lookback window and merge, an enforced contract on one mart, source freshness, and a GitHub Actions workflow that runs §dbt build§ on every pull request. Export one mart as partitioned Parquet. Write a short design document explaining grain, keys and history choices.
 
@@ -426,6 +521,8 @@ Extend your dbt project: a snapshot (SCD 2) on one dimension with a point-in-tim
 @res docs | Kimball: slowly changing dimension techniques | https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/ | Precise definitions of SCD type 2.
 @res docs | BigQuery: partitioned tables | https://cloud.google.com/bigquery/docs/partitioned-tables | How partitioning and pruning work in a cloud warehouse.
 @res book | Designing Data-Intensive Applications (Kleppmann) | https://dataintensive.net/ | Storage engines and column-oriented storage (chapter 3).
+@res docs | dbt: continuous integration | https://docs.getdbt.com/docs/deploy/continuous-integration | How CI jobs use state, deferral and slim builds.
+@res tool | AutomateDV | https://automate-dv.readthedocs.io/en/latest/ | dbt package for building Data Vault 2.0 hubs, links and satellites.
 
 @check I can explain SCD types 0–3 and implement type 2 with a dbt snapshot
 @check I write point-in-time joins against a snapshot
@@ -434,6 +531,7 @@ Extend your dbt project: a snapshot (SCD 2) on one dimension with a point-in-tim
 @check I know how partitioning and clustering reduce scanned data
 @check I enforce a contract and source freshness in dbt
 @check My dbt project builds and tests in CI on every pull request
+@check I can run a state-based "slim" build from the terminal
 `
 }
 });

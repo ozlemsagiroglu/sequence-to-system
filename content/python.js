@@ -150,6 +150,45 @@ covered = len([d for d in depths if d >= 10]) / len(depths)
 print(f"mean {mean:.1f}, ≥10x {covered:.0%}")   # mean 16.9, ≥10x 57%
 ~~~
 
+@ex
+In the terminal, write §count_lines.py§ that takes any number of file names as arguments (§python count_lines.py a.txt b.txt§) and prints each name with its number of lines. Then run it on every §.txt§ file in a folder with one command.
+@hint
+§sys.argv§ is the list of words on the command line; §sys.argv[0]§ is the script name itself. The shell expands §*.txt§ before Python starts.
+@sol
+~~~python
+import sys
+
+for path in sys.argv[1:]:
+    with open(path) as fh:
+        n = sum(1 for _ in fh)
+    print(f"{path}\t{n}")
+~~~
+~~~bash
+python count_lines.py *.txt
+python count_lines.py *.txt | sort -k2,2nr | head -3   # three longest files
+~~~
+
+@ex
+Make §gc.py§ read DNA from **standard input** so it works inside a pipe: §grep -v '^>' seqs.fa | python gc.py§ should print the overall GC fraction.
+@hint
+§sys.stdin§ behaves like an open file: loop over it line by line. Strip newlines before counting.
+@sol
+~~~python
+import sys
+
+gc = total = 0
+for line in sys.stdin:
+    s = line.strip().upper()
+    gc += s.count("G") + s.count("C")
+    total += len(s)
+print(f"{gc / total:.4f}" if total else "no sequence")
+~~~
+~~~bash
+grep -v '^>' seqs.fa | python gc.py
+zcat genome.fa.gz | grep -v '^>' | python gc.py
+~~~
+Scripts that read stdin and write stdout combine with every other tool from the Terminal topic.
+
 @project
 Write §fasta_stats.py§ that reads a FASTA file and writes a TSV with one row per record: ID, length, GC content and number of §N§ bases. Use one function per job (parse, compute, write). At the end print a summary: number of records, total length, shortest and longest. Run it on any small FASTA from Ensembl or NCBI and save the output in your repository.
 
@@ -158,6 +197,9 @@ Write §fasta_stats.py§ that reads a FASTA file and writes a TSV with one row p
 @res course | Programming with Python (Software Carpentry) | https://swcarpentry.github.io/python-novice-inflammation/ | Lesson built around a real data analysis.
 @res book | Automate the Boring Stuff with Python | https://automatetheboringstuff.com/ | Free online; great for files and everyday scripting.
 @res practice | Rosalind: Python Village and Bioinformatics Stronghold | https://rosalind.info/problems/locations/ | Short bioinformatics problems with an automatic checker.
+@res video | CS50's Introduction to Programming with Python | https://cs50.harvard.edu/python/ | Free Harvard lectures with problem sets; weeks 0–6 match this level.
+@res book | Think Python, 3rd ed. (Allen Downey) | https://allendowney.github.io/ThinkPython/ | Free online book; clear chapters on functions, strings, lists and dicts.
+@res blog | Reading and Writing Files in Python (Real Python) | https://realpython.com/read-write-files-python/ | Practical article on files, encodings and line endings.
 
 @check I use lists, dicts and sets and know which to choose
 @check I write functions that return values and have docstrings
@@ -165,6 +207,8 @@ Write §fasta_stats.py§ that reads a FASTA file and writes a TSV with one row p
 @check I format output with f-strings
 @check I read a traceback from the bottom and fix the cause
 @check I parsed a multi-line FASTA file without a library
+@check I run my scripts from the terminal with arguments read from §sys.argv§
+@check My scripts can read standard input, so they work inside a shell pipe
 `,
 
 intermediate: String.raw`
@@ -341,6 +385,41 @@ if missing:
     sys.exit(2)
 # ... parse each file, print rows with len >= args.min_length
 ~~~
+Check it from the terminal: §python gc.py nope.fa; echo $?§ prints §2§.
+
+@ex
+Extend the VCF filter from the lesson so the input can be §-§ (standard input). Then, in one terminal line, decompress §calls.vcf.gz§, filter at QUAL 50 and count the remaining variants.
+@hint
+Open §sys.stdin§ when the argument is §-§. Count non-header lines with §grep -vc '^#'§.
+@sol
+~~~python
+fh = sys.stdin if args.vcf == "-" else open(args.vcf)
+with fh:
+    for line in fh:
+        ...
+~~~
+~~~bash
+zcat calls.vcf.gz | python filter_vcf.py - -q 50 | grep -vc '^#'
+~~~
+
+@ex
+Write §check_bams.py§ that runs §samtools quickcheck§ on every BAM given as argument, prints the broken ones to stderr and exits with 1 if any failed. Show how to use it so the next shell command runs only when all BAMs are fine.
+@hint
+§subprocess.run([...]).returncode§ is 0 on success. In the shell, §&&§ runs the next command only after a zero exit code.
+@sol
+~~~python
+import subprocess, sys
+
+bad = [b for b in sys.argv[1:]
+       if subprocess.run(["samtools", "quickcheck", b]).returncode != 0]
+for b in bad:
+    print(f"broken: {b}", file=sys.stderr)
+sys.exit(1 if bad else 0)
+~~~
+~~~bash
+python check_bams.py bams/*.bam && echo "all BAMs OK"
+python check_bams.py bams/*.bam 2> broken.txt || wc -l broken.txt
+~~~
 
 @project
 Turn your FASTA statistics script into a small toolkit: §seqtools.py§ (pure functions: parsing, GC, reverse complement, k-mers) and §fasta_stats.py§ (argparse CLI with §--min-length§, §--out§, §--verbose§ and logging). Handle missing files and malformed records with clear messages and non-zero exit codes. Add a README with usage examples.
@@ -351,6 +430,8 @@ Turn your FASTA statistics script into a small toolkit: §seqtools.py§ (pure fu
 @res book | Python for Biologists (Martin Jones) | https://pythonforbiologists.com/ | Exercises on real biological file formats.
 @res practice | Exercism Python track | https://exercism.org/tracks/python | Free exercises with optional human mentoring.
 @res docs | Biopython tutorial | https://biopython.org/DIST/docs/tutorial/Tutorial.html | Use after writing your own parsers: SeqIO, Entrez.
+@res video | Transforming Code into Beautiful, Idiomatic Python (Raymond Hettinger) | https://www.youtube.com/watch?v=OSGv2VnC0go | Classic talk on loops, zip, enumerate, dicts and more.
+@res blog | Build Command-Line Interfaces With argparse (Real Python) | https://realpython.com/command-line-interfaces-python-argparse/ | Long, careful article on options, sub-commands and help text.
 
 @check I use comprehensions, enumerate, zip and sorted with key
 @check I handle paths with pathlib and tables with csv
@@ -359,6 +440,8 @@ Turn your FASTA statistics script into a small toolkit: §seqtools.py§ (pure fu
 @check I use logging with levels instead of print for progress
 @check I run external tools with subprocess.run and a list of arguments
 @check I import my own functions from a separate module
+@check My scripts accept §-§ for standard input and fit into shell pipes
+@check I check exit codes in the shell with §$?§, §&&§ and §||§
 `,
 
 advanced: String.raw`
@@ -519,6 +602,32 @@ def main(argv=None):
 ~~~
 Plus §seqtools = "seqtools.cli:main"§ under §[project.scripts]§, then §pip install -e .§.
 
+@ex
+From the terminal, run mypy on this function and fix what it reports:
+~~~python
+def mean_depth(depths: list[int]) -> int:
+    return sum(depths) / len(depths)
+~~~
+@hint
+Install with §pip install mypy§ and run §mypy src/§. What type does §/§ return?
+@sol
+~~~bash
+mypy src/
+# error: Incompatible return value type (got "float", expected "int")
+~~~
+In Python 3, §/§ always returns a §float§. Fix the annotation (§-> float§), or use §//§ if you really want integer division. Run §mypy src/§ again until it prints §Success§.
+
+@ex
+Measure in the terminal whether the process pool really helps: time the §stats§ command on ten gzipped FASTA files with 1 worker and with 4 workers.
+@hint
+Add a §--workers§ option to the CLI. The shell keyword §time§ prints wall-clock (real) and CPU (user) time.
+@sol
+~~~bash
+time seqtools stats --workers 1 assemblies/*.fa.gz > /dev/null
+time seqtools stats --workers 4 assemblies/*.fa.gz > /dev/null
+~~~
+Compare the §real§ lines. With 4 cores you should see close to 3–4× less wall time; §user§ time stays about the same because the total work is unchanged. If there is no gain, the job is limited by disk reading or decompression, not by Python.
+
 @project
 Publish §seqtools§ as a proper package on GitHub: src layout, §pyproject.toml§ with a console command, dataclasses with type hints (checked by mypy or pyright), streaming parsers for FASTA and FASTQ (gzip aware), a §stats§ subcommand that can process files in parallel, and tests (see the Testing topic). Profile it on a large file and write in the README what you optimised and how much faster it became.
 
@@ -528,6 +637,8 @@ Publish §seqtools§ as a proper package on GitHub: src layout, §pyproject.toml
 @res docs | mypy: type hints cheat sheet | https://mypy.readthedocs.io/en/stable/cheat_sheet_py3.html | Quick reference for annotations.
 @res docs | concurrent.futures | https://docs.python.org/3/library/concurrent.futures.html | Process and thread pools.
 @res course | Scientific Python lectures | https://lectures.scientific-python.org/ | NumPy, performance and the scientific stack.
+@res video | Beyond PEP 8 (Raymond Hettinger) | https://www.youtube.com/watch?v=wf-BqAjZb8M | Talk on writing clear, idiomatic code rather than just tidy code.
+@res blog | Testing & Packaging (Hynek Schlawack) | https://hynek.me/articles/testing-packaging/ | Why the src layout matters, from a long-time maintainer.
 
 @check My code is an installable package with a console command
 @check I use dataclasses and type hints, and run a type checker
@@ -535,6 +646,8 @@ Publish §seqtools§ as a proper package on GitHub: src layout, §pyproject.toml
 @check I profile before optimising and can name the hot spot
 @check I choose sets, dicts or NumPy for speed where it matters
 @check I use process pools for CPU work and know about the main-guard rule
+@check I install my package in editable mode and run its command from any folder
+@check I time scripts in the terminal before and after a change
 `
 }
 });

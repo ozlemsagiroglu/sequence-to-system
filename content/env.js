@@ -102,6 +102,29 @@ Look at which Python §pip§ belongs to.
 @sol
 You were using the **system** Python, which modern Linux distributions and Homebrew protect (PEP 668). Do not override it with §--break-system-packages§. Activate a conda environment or create a venv (§python -m venv .venv && source .venv/bin/activate§) and install there.
 
+@ex
+In the terminal: find which samtools versions bioconda offers, install an older one into a throwaway environment, confirm its version without activating the environment, then delete it.
+@hint
+§mamba search§ lists versions. §conda run -n NAME command§ runs a command inside an environment without activating it.
+@sol
+~~~bash
+mamba search -c conda-forge -c bioconda samtools | tail -5
+mamba create -y -n old-samtools -c conda-forge -c bioconda samtools=1.15
+conda run -n old-samtools samtools --version | head -1
+mamba env remove -y -n old-samtools
+~~~
+
+@ex
+Your disk is filling up. From the terminal, list all environments and show how much space each one uses, largest last.
+@hint
+§mamba env list§ shows paths. §du -sh§ gives folder sizes and §sort -h§ sorts human-readable sizes.
+@sol
+~~~bash
+mamba env list
+du -sh ~/miniforge3/envs/* | sort -h
+~~~
+Remove environments you no longer need with §mamba env remove -n NAME§, then run §mamba clean --all§ to free the package cache.
+
 @project
 Install Miniforge, configure bioconda channels, and create one environment per project you have so far. For each project add an §environment.yml§ to its repository and a "Setup" section to its README. Delete one environment and rebuild it from the file to prove the file is complete.
 
@@ -110,12 +133,17 @@ Install Miniforge, configure bioconda channels, and create one environment per p
 @res docs | Conda user guide: managing environments | https://docs.conda.io/projects/conda/en/stable/user-guide/tasks/manage-environments.html | Every environment command explained.
 @res course | Introduction to Conda for (Data) Scientists (Carpentries Incubator) | https://carpentries-incubator.github.io/introduction-to-conda-for-data-scientists/ | Hands-on lesson.
 @res docs | Python venv | https://docs.python.org/3/library/venv.html | The built-in Python-only option.
+@res docs | mamba user guide | https://mamba.readthedocs.io/en/latest/user_guide/mamba.html | Commands and differences from conda.
+@res blog | Conda: Myths and Misconceptions (Jake VanderPlas) | https://jakevdp.github.io/blog/2016/08/25/conda-myths-and-misconceptions/ | Older but still the clearest explanation of conda versus pip.
+@res blog | Python Virtual Environments: A Primer (Real Python) | https://realpython.com/python-virtual-environments-a-primer/ | What a venv really is, folder by folder.
 
 @check I keep one environment per project and nothing in base
 @check I install bioinformatics tools from bioconda with correct channel order
 @check I export an environment to environment.yml and rebuild it
 @check I check with which and --version what is actually running
 @check I know why pip refuses to install into the system Python
+@check I search for available versions and install a specific one
+@check I run a tool from another environment with §conda run§
 `,
 
 intermediate: String.raw`
@@ -217,6 +245,36 @@ conda-lock install -n analysis conda-lock.yml
 ~~~
 For a pure-Python project, §uv.lock§ is already cross-platform.
 
+@ex
+In the terminal, inside an activated environment: print the installed pandas version, show where it is installed and what it depends on, and list packages that have newer versions.
+@hint
+§pip show§ prints version, location and requirements. §pip list§ has an §--outdated§ option.
+@sol
+~~~bash
+python -c "import pandas; print(pandas.__version__)"
+python -m pip show pandas          # Version, Location, Requires
+python -m pip list --outdated
+~~~
+In a uv project the equivalents are §uv pip show pandas§ and §uv tree --outdated§.
+
+@ex
+You want a one-file helper script, §plot_depth.py§, that needs matplotlib, without creating a whole project. Use uv to record the dependency inside the script and run it.
+@hint
+uv supports inline script metadata (PEP 723): §uv add --script FILE PACKAGE§ writes a small §# /// script§ block at the top of the file.
+@sol
+~~~bash
+uv add --script plot_depth.py matplotlib
+head -6 plot_depth.py
+# # /// script
+# # requires-python = ">=3.12"
+# # dependencies = [
+# #     "matplotlib",
+# # ]
+# # ///
+uv run plot_depth.py depth.txt
+~~~
+uv creates a cached temporary environment with matplotlib each time you run the script, so the file alone is enough to share it.
+
 @project
 Convert one Python project to §pyproject.toml§ + uv with a committed §uv.lock§, and one tool-heavy (samtools etc.) project to a locked conda environment with conda-lock or pixi. In each README, document the one command that recreates the environment, and test it on a fresh clone.
 
@@ -225,6 +283,9 @@ Convert one Python project to §pyproject.toml§ + uv with a committed §uv.lock
 @res docs | Writing your pyproject.toml | https://packaging.python.org/en/latest/guides/writing-pyproject-toml/ | Official guide.
 @res docs | conda-lock | https://conda.github.io/conda-lock/ | Multi-platform lock files for conda.
 @res docs | pixi | https://pixi.sh/latest/ | Project environments with conda packages and lock files.
+@res docs | PEP 723: inline script metadata | https://peps.python.org/pep-0723/ | The standard behind dependencies written inside a script.
+@res blog | Managing Python Projects With uv (Real Python) | https://realpython.com/python-uv/ | Walk-through of a full uv project.
+@res blog | Hypermodern Python (Claudio Jolowicz) | https://cjolowicz.github.io/posts/hypermodern-python-01-setup/ | Article series on a modern Python project setup; some tool choices have changed, the ideas have not.
 
 @check I create venvs and install with python -m pip
 @check I declare dependencies with sensible ranges in pyproject.toml
@@ -232,6 +293,8 @@ Convert one Python project to §pyproject.toml§ + uv with a committed §uv.lock
 @check I read version specifiers like ~= and <,>= correctly
 @check I lock a conda environment for more than one platform
 @check I mix conda and pip in the right order
+@check I inspect installed and outdated packages from the terminal
+@check I run single-file scripts with inline dependencies using §uv run§
 `,
 
 advanced: String.raw`
@@ -336,6 +399,31 @@ conda config --add pkgs_dirs /project/me/conda/pkgs
 conda config --add envs_dirs /project/me/conda/envs
 ~~~
 
+@ex
+Make an **exact** copy of environment §proj§ (same package builds) on another Linux machine, using only files and the terminal.
+@hint
+§mamba list --explicit§ writes the URL of every package; such a file can be passed to §create --file§. It only works on the same platform.
+@sol
+~~~bash
+mamba list -n proj --explicit --md5 > proj-linux-64.txt
+# copy the file to the other machine, then:
+mamba create -n proj --file proj-linux-64.txt
+~~~
+No solver runs: the exact packages are downloaded and their checksums verified. For several platforms, use conda-lock or pixi instead.
+
+@ex
+You downloaded a GENCODE annotation. Verify it against the published checksum file and record the result for your reproducibility notes, all from the terminal.
+@hint
+GENCODE publishes an §MD5SUMS§ file next to its downloads. §md5sum -c§ checks files against such a list; §grep§ picks out the line you need.
+@sol
+~~~bash
+wget https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_46/MD5SUMS
+grep 'gencode.v46.annotation.gtf.gz' MD5SUMS | md5sum -c -
+# gencode.v46.annotation.gtf.gz: OK
+md5sum gencode.v46.annotation.gtf.gz >> data/CHECKSUMS.md5
+~~~
+Ensembl publishes §CHECKSUMS§ files made with the older §sum§ command instead; compare with §sum FILE§ there.
+
 @project
 Publish §seqtools§ (from the Python topic) to TestPyPI with a GitHub Actions trusted-publishing workflow, then write a bioconda-style recipe for it and test it locally with §conda build§ or §rattler-build§. Add a REPRODUCIBILITY.md to one analysis repository that records all six layers from the table above.
 
@@ -345,6 +433,8 @@ Publish §seqtools§ (from the Python topic) to TestPyPI with a GitHub Actions t
 @res docs | conda-build documentation | https://docs.conda.io/projects/conda-build/en/stable/ | Recipes and builds.
 @res book | The Turing Way: reproducible environments | https://book.the-turing-way.org/reproducible-research/renv | Concepts and trade-offs of environment tools.
 @res paper | Bioconda: sustainable and comprehensive software distribution (Nature Methods, 2018) | https://doi.org/10.1038/s41592-018-0046-7 | Why bioconda exists and how it works.
+@res paper | Ten Simple Rules for Reproducible Computational Research (PLOS Comp Biol, 2013) | https://doi.org/10.1371/journal.pcbi.1003285 | Short classic; most rules are about recording versions.
+@res tool | rattler-build | https://rattler.build/latest/ | Fast builder for the newer recipe.yaml conda recipe format.
 
 @check I can list the layers of reproducibility and how each is pinned
 @check I give each pipeline step its own environment or container
@@ -352,6 +442,8 @@ Publish §seqtools§ (from the Python topic) to TestPyPI with a GitHub Actions t
 @check I built and uploaded a package to (Test)PyPI
 @check I wrote a conda recipe and tested it locally
 @check I keep environments and caches off a small home quota on clusters
+@check I clone an environment exactly from an explicit spec file
+@check I verify and record checksums of reference data from the terminal
 `
 }
 });

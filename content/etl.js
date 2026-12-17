@@ -88,6 +88,16 @@ pd.read_parquet("data/clean/samples.parquet", columns=["sample_id", "rin"])
 ## Logging and exit codes
 Print what happened (rows in, rows out, rows dropped and why) with §logging§, not §print§. Let unexpected exceptions crash the script: a non-zero exit code is how a scheduler knows the job failed. Never wrap the whole job in §try: ... except: pass§.
 
+## Run and inspect from the terminal
+A job you can only run by pressing a button in an editor is not a job yet. Run it from the shell, check its exit code, and look at the output with the DuckDB command-line tool, which queries CSV and Parquet files directly without loading them into Python:
+~~~bash
+python etl_samples.py; echo "exit code: $?"      # 0 = success
+duckdb -c "DESCRIBE SELECT * FROM 'data/clean/samples.parquet'"     # columns and types
+duckdb -c "SELECT count(*), count(DISTINCT sample_id) FROM 'data/clean/samples.parquet'"
+duckdb -c "SELECT * FROM 'data/raw/lims_export.csv' LIMIT 5"        # peek at the raw file
+~~~
+Install the CLI from the DuckDB website (one binary) or with your package manager. The same queries work inside §duckdb§'s interactive shell; type §.quit§ to leave.
+
 @ex
 Your job appends each day's export to §all_samples.csv§. Yesterday it crashed halfway and you re-ran it. What went wrong, and how do you fix the design?
 @hint
@@ -128,6 +138,32 @@ for f in ["t.csv", "t.parquet"]:
     print(f, os.path.getsize(f) // 1024, "KB", round(time.perf_counter() - t, 2), "s")
 ~~~
 
+@ex
+**In the terminal:** prove that your job is idempotent. Run it twice from the shell and show that the row count and the number of distinct keys stay the same.
+@hint
+Chain the run with a §duckdb -c§ count query, twice. §&&§ runs the next command only if the previous one succeeded.
+@sol
+~~~bash
+python etl_samples.py && duckdb -c "SELECT count(*) AS rows, count(DISTINCT sample_id) AS keys FROM 'data/clean/samples.parquet'"
+python etl_samples.py && duckdb -c "SELECT count(*) AS rows, count(DISTINCT sample_id) AS keys FROM 'data/clean/samples.parquet'"
+~~~
+Both runs must print identical numbers, and §rows§ must equal §keys§ (one row per sample). If the second run shows more rows, the job appends somewhere.
+
+@ex
+**In the terminal:** before writing any transform, profile the raw export §data/raw/lims_export.csv§: how many rows, which tissue values occur and how often, and how many rows have an empty sample ID? Use the DuckDB CLI with a here-document so quoting stays simple.
+@hint
+§duckdb <<'SQL' ... SQL§ sends several statements on standard input. Column names with spaces need double quotes in SQL: §"sample id"§. §GROUP BY ALL§ groups by every non-aggregated column.
+@sol
+~~~bash
+duckdb <<'SQL'
+SELECT count(*) AS n_rows FROM 'data/raw/lims_export.csv';
+SELECT tissue, count(*) AS n FROM 'data/raw/lims_export.csv' GROUP BY ALL ORDER BY n DESC;
+SELECT count(*) AS empty_ids FROM 'data/raw/lims_export.csv'
+WHERE "sample id" IS NULL OR trim("sample id") = '';
+SQL
+~~~
+The output tells you which cleaning rules you need (for example "Liver", "liver " and "lvr" all appearing) before you write a single line of pandas.
+
 @project
 Pick a public dataset that updates (for example a daily CSV from a public health or weather portal). Write §etl.py§ with separate §extract§, §transform§ and §load§ functions that downloads the file, cleans types, deduplicates on a key, and writes Parquet atomically. Run it twice and prove in your README that the row count does not change. Log rows in, rows dropped and rows out.
 
@@ -135,7 +171,10 @@ Pick a public dataset that updates (for example a daily CSV from a public health
 @res docs | pandas IO tools | https://pandas.pydata.org/docs/user_guide/io.html | Reading and writing CSV, Parquet and SQL with all the options.
 @res docs | Apache Parquet overview | https://parquet.apache.org/docs/overview/ | How the columnar format is organised.
 @res docs | Data Engineering Wiki | https://dataengineering.wiki/ | Community-written definitions of the concepts and tools in this topic.
-@res article | How to make data pipelines idempotent (Start Data Engineering) | https://www.startdataengineering.com/post/why-how-idempotent-data-pipeline/ | Worked patterns for safe re-runs: overwrite, delete-insert, merge.
+@res blog | How to make data pipelines idempotent (Start Data Engineering) | https://www.startdataengineering.com/post/why-how-idempotent-data-pipeline/ | Worked patterns for safe re-runs: overwrite, delete-insert, merge.
+@res video | DataTalksClub on YouTube | https://www.youtube.com/@DataTalksClub | Recorded Zoomcamp lectures and workshops; watch the module 1 videos alongside the course.
+@res book | The Data Engineering Cookbook (Andreas Kretz) | https://github.com/andkret/Cookbook | Free book: concepts, tools and learning plans for data engineers.
+@res tool | DuckDB command-line client | https://duckdb.org/docs/stable/clients/cli/overview.html | Query CSV and Parquet files straight from the terminal.
 
 @check I can explain ETL versus ELT with an example
 @check My jobs are split into extract, transform and load functions
@@ -143,6 +182,7 @@ Pick a public dataset that updates (for example a daily CSV from a public health
 @check I can say what happens when my job runs twice, and it is safe
 @check I choose Parquet for typed tabular outputs and know why
 @check My jobs log row counts and fail loudly with a non-zero exit code
+@check I run my job from the shell and inspect its output with the DuckDB CLI
 `,
 
 intermediate: String.raw`
@@ -265,6 +305,42 @@ The source wrote the rows late with the original timestamp.
 @sol
 These are late-arriving rows. Re-read an overlap window: §WHERE updated_at > watermark - INTERVAL 1 DAY§, and rely on the upsert to make re-reading safe. Optionally track ingestion time separately (§_loaded_at§) and add a weekly full reconciliation of row counts.
 
+@ex
+**In the terminal:** your job takes §--date YYYY-MM-DD§. Write a Bash loop that backfills the last 7 days, oldest first, and stops with a clear message at the first failing day.
+@hint
+§seq 7 -1 1§ counts down. GNU §date -d "-3 day" +%F§ prints the date three days ago (on macOS: §date -v-3d +%F§). §||§ runs the right side only when the left side fails.
+@sol
+~~~bash
+#!/usr/bin/env bash
+set -euo pipefail
+for i in $(seq 7 -1 1); do
+  d=$(date -d "-$i day" +%F)            # macOS: d=$(date -v-"$i"d +%F)
+  echo "loading $d"
+  python etl.py --date "$d" || { echo "backfill failed on $d" >&2; exit 1; }
+done
+~~~
+Because each day is loaded with delete-then-insert, you can simply run the loop again after fixing the failure.
+
+@ex
+**In the terminal:** write §check_warehouse.sh§ that fails (non-zero exit code) if the §orders§ table in §warehouse.duckdb§ has duplicate §order_id§ values or no rows at all. A scheduler can then run it after every load.
+@hint
+§duckdb file.duckdb -noheader -list -c "..."§ prints a bare value you can capture with §$(...)§. Compare numbers with §[ "$n" -gt 0 ]§.
+@sol
+~~~bash
+#!/usr/bin/env bash
+set -euo pipefail
+db=warehouse.duckdb
+q() { duckdb "$db" -noheader -list -c "$1"; }
+
+rows=$(q "SELECT count(*) FROM orders")
+dups=$(q "SELECT count(*) FROM (SELECT order_id FROM orders GROUP BY order_id HAVING count(*) > 1)")
+
+[ "$rows" -gt 0 ] || { echo "orders is empty" >&2; exit 1; }
+[ "$dups" -eq 0 ] || { echo "$dups duplicated order_id values" >&2; exit 1; }
+echo "ok: $rows rows, no duplicate keys"
+~~~
+Run it as §bash check_warehouse.sh && echo passed§. The same checks become dbt tests later (see the data modelling topic).
+
 @project
 Extend your beginner project into three layers (§raw/§, §staging/§, a DuckDB §warehouse.duckdb§). Add an incremental load with an overlap window and upsert, a pandera schema between staging and the warehouse, retries for the download, and a §--date§ argument so any day can be re-run. Document a backfill of the last 7 days in the README.
 
@@ -273,6 +349,8 @@ Extend your beginner project into three layers (§raw/§, §staging/§, a DuckDB
 @res course | Data Engineering Zoomcamp: workflow orchestration | https://github.com/DataTalksClub/data-engineering-zoomcamp/tree/main/02-workflow-orchestration | Incremental loads and backfills with an orchestrator.
 @res docs | tenacity (retrying library) | https://tenacity.readthedocs.io/en/latest/ | Retry decorators with backoff and stop conditions.
 @res docs | Databricks: medallion architecture | https://www.databricks.com/glossary/medallion-architecture | Bronze, silver and gold layers explained.
+@res blog | What are the types of data quality checks? (Start Data Engineering) | https://www.startdataengineering.com/post/types-of-dq-checks/ | Which checks to run, and where in the pipeline.
+@res book | Patterns of Data Engineering (Simon Späti) | https://www.dedp.online/ | Free online book on recurring data engineering patterns and when to use them.
 
 @check I can choose between full, append, watermark and partition loads
 @check I implement an upsert or delete-then-insert in one transaction
@@ -281,6 +359,7 @@ Extend your beginner project into three layers (§raw/§, §staging/§, a DuckDB
 @check I retry only retryable errors, with backoff
 @check My job takes the run date as an argument and can backfill
 @check I know why late-arriving data breaks naive watermarks
+@check I backfill a date range from the shell and stop at the first failure
 `,
 
 advanced: String.raw`
@@ -400,6 +479,47 @@ if stale:
 ~~~
 In dbt the same check is a §freshness§ block on a source.
 
+@ex
+**In the terminal:** run the §orders_pipeline§ DAG locally without the web UI. List the DAGs, run one task on its own for 2026-12-15, then run the whole DAG for that date.
+@hint
+§airflow standalone§ starts a local instance (it prints the login). §airflow dags test§ runs a whole DAG once in your terminal; §airflow tasks test§ runs one task without recording state, which is ideal while developing.
+@sol
+~~~bash
+export AIRFLOW_HOME=~/airflow          # where config, logs and dags/ live
+cp orders_pipeline.py ~/airflow/dags/
+airflow dags list | grep orders_pipeline
+airflow tasks test orders_pipeline extract 2026-12-15
+airflow dags test orders_pipeline 2026-12-15
+~~~
+Read the task logs printed in the terminal. If §dags list§ does not show your DAG, run §airflow dags list-import-errors§: a syntax or import error in the file is the usual cause.
+
+@ex
+**In the terminal:** generate 50 million synthetic events as date-partitioned Parquet with the DuckDB CLI, then count events per sample for December with a memory limit of 1 GB. Time both steps.
+@hint
+§range(n)§ generates rows; §COPY ... TO 'dir' (FORMAT parquet, PARTITION_BY (date))§ writes Hive folders; §SET memory_limit = '1GB'§ forces DuckDB to spill to disk instead of using more RAM. Prefix commands with §time§.
+@sol
+~~~bash
+time duckdb -c "
+COPY (
+  SELECT range AS event_id,
+         'S' || lpad((range % 1000)::VARCHAR, 4, '0') AS sample_id,
+         DATE '2026-11-15' + (range % 30)::INTEGER AS date
+  FROM range(50000000)
+) TO 'raw/events' (FORMAT parquet, PARTITION_BY (date));"
+
+ls raw/events | head -3                      # date=2026-11-15 ... folders
+
+time duckdb -c "
+SET memory_limit = '1GB';
+COPY (
+  SELECT sample_id, count(*) AS n
+  FROM read_parquet('raw/events/*/*.parquet', hive_partitioning = true)
+  WHERE date >= DATE '2026-12-01'
+  GROUP BY ALL
+) TO 'staging/event_counts_dec.parquet' (FORMAT parquet);"
+~~~
+The filter on the partition column lets DuckDB skip the November folders entirely, which you can confirm by prefixing the query with §EXPLAIN ANALYZE§.
+
 @project
 Put your intermediate pipeline under an orchestrator (Dagster or Airflow, run locally with Docker or §dagster dev§). Daily partitions, retries with backoff, a backfill of 30 days, a freshness check and a row-count anomaly check that fails the run. Use Polars or DuckDB so it works on data larger than RAM (generate 50 million synthetic rows to prove it). Write an architecture diagram and a "what happens when..." section (source down, late data, schema change) in the README.
 
@@ -409,6 +529,8 @@ Put your intermediate pipeline under an orchestrator (Dagster or Airflow, run lo
 @res docs | Polars user guide: lazy API | https://docs.pola.rs/user-guide/lazy/ | Query optimisation and streaming larger-than-memory data.
 @res book | Designing Data-Intensive Applications (Kleppmann) | https://dataintensive.net/ | Chapters on batch, stream processing and delivery guarantees.
 @res docs | Debezium documentation | https://debezium.io/documentation/ | Change data capture from PostgreSQL, MySQL and others.
+@res book | Data Pipelines with Apache Airflow, 2nd ed. (Manning) | https://www.manning.com/books/data-pipelines-with-apache-airflow-second-edition | Book-length guide to building and testing Airflow pipelines.
+@res blog | Astronomer Learn guides | https://www.astronomer.io/docs/learn | Practical Airflow articles: backfills, testing, dynamic tasks.
 
 @check I can build and run a DAG with dependencies and retries in an orchestrator
 @check My tasks use the logical date and are safe to backfill
@@ -417,6 +539,7 @@ Put your intermediate pipeline under an orchestrator (Dagster or Airflow, run lo
 @check I can explain at-least-once delivery and how idempotent writes fix duplicates
 @check I can explain what CDC is and when to prefer it over polling
 @check My pipeline has freshness and volume checks that alert me
+@check I test DAGs and single tasks from the command line before scheduling them
 `
 }
 });

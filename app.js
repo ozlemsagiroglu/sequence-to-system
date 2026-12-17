@@ -1,45 +1,133 @@
 {
 const S = window.S2S;
-const TIERS = [
-  { key: "beginner", label: "Beginner" },
-  { key: "intermediate", label: "Intermediate" },
-  { key: "advanced", label: "Advanced" }
-];
-const KEY = "s2s_v3";
+const TIERS = ["beginner", "intermediate", "advanced"];
+const KEY = "s2s_v3", UIKEY = "s2s_ui";
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const root = document.documentElement;
 
-/* ---------- state ---------- */
+/* ---------- UI text ---------- */
+const UI = {
+  en: {
+    topics: "Topics", tagline: "career courses", save: "Save", home: "All courses",
+    bkTitle: "Save & restore progress",
+    bkText: "Progress lives only in this browser. Copy this text (or download it) and keep it somewhere safe; paste it back here on any device to restore.",
+    copy: "Copy", copied: "Copied", download: "Download file", restoreText: "Restore from text", restoreFile: "Restore from file",
+    erase: "Erase all progress", eraseYes: "Yes, erase it", close: "Close",
+    copiedMsg: "Copied. Paste it into a note or email to yourself.", selectMsg: "Text selected: press Ctrl+C (or Cmd+C) to copy.",
+    restored: "Progress restored.", badBackup: "That text is not a valid backup. Paste the whole thing, including the first { and last }.",
+    eraseWarn: "This erases every tick, solved exercise and level choice in this browser.", erased: "All progress erased.",
+    heroSub: "From bioinformatics to pipelines, data and AI agents",
+    heroLead: "24 independent courses with three levels each. Every level has a written lesson, many exercises with hints and solutions, a portfolio project, hand-picked videos, books and blogs, and a checklist. Pick a goal and start where your knowledge ends. Progress is saved automatically in this browser.",
+    startTerminal: "Start with the terminal", seeCourses: "See all courses",
+    cont: "Continue where you left off", contBtn: "Continue",
+    coursesEy: "Courses", coursesH: "What do you want to become?",
+    coursesIntro: "Courses are independent and nothing is locked. Pick a goal to see a suggested order, or open any course directly. Each course has Beginner, Intermediate and Advanced levels, so skip what you already know.",
+    allPaths: "All courses",
+    howEy: "How it works", howH: "One course, one level, one step at a time",
+    rules: [
+      ["Pick your level.", "Each course has three levels. Not sure? Open “Not sure which level?” and tick what you already can do."],
+      ["Use the terminal for everything.", "Type every command yourself, even when a copy button is there. Fluency comes from repetition, not reading."],
+      ["Exercises before hints.", "Try for 15 minutes, then open the hint, then the solution. Mark the exercise solved when you can redo it alone."],
+      ["Build the project and push it.", "Every project goes into a public GitHub repository that you create and push yourself. That is your portfolio."],
+      ["Tick the checklist honestly.", "Only tick what you can do without help. Your ticks are saved here; use Save to move them to another device."],
+      ["Learn without AI first.", "Read the error to the end, then the docs (--help, man, official sites). If you ask an assistant, ask it to explain, then write the code yourself."]
+    ],
+    level: { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" },
+    lvShort: { beginner: "Beg", intermediate: "Int", advanced: "Adv" },
+    notSure: "Not sure which level? Tick what you can already do",
+    begCovers: "Beginner covers:", intCovers: "Intermediate covers:",
+    sugStart: "Start with Beginner.", suggested: "Suggested level:", switchTo: "Switch to", youAreOn: "(you are on it)",
+    byEnd: "By the end you can", time: "Time", checklistItems: "checklist items", exercisesSolved: "exercises solved",
+    exercises: "Exercises", exSub: "Try each one in your own terminal before opening the hint.",
+    exercise: "Exercise", hint: "Hint", solution: "Solution", markSolved: "Mark solved", solved: "Solved",
+    project: "Project", resources: "Go deeper", resSub: "Videos, books, blogs and docs chosen for this level.",
+    checklist: "Checklist", chkSub: "Tick an item only when you can do it without looking anything up.",
+    prev: "Previous", next: "Next", nextPath: "Next on your path",
+    goalPath: "Goal", find: "Find a course", findPh: "e.g. docker, joins", none: "No course matches.",
+    untr: "This course is not translated yet; showing English.",
+    rtype: { video: "Videos", course: "Courses", book: "Books", blog: "Blogs & articles", docs: "Documentation", practice: "Practice", tool: "Tools", paper: "Papers", other: "More" },
+    done: "done", steps: "courses", track: "Track"
+  },
+  tr: {
+    topics: "Kurslar", tagline: "kariyer kursları", save: "Kaydet", home: "Tüm kurslar",
+    bkTitle: "İlerlemeyi kaydet ve geri yükle",
+    bkText: "İlerlemen yalnızca bu tarayıcıda tutulur. Bu metni kopyala (veya dosya olarak indir) ve güvenli bir yerde sakla; başka bir cihazda buraya yapıştırarak geri yükleyebilirsin.",
+    copy: "Kopyala", copied: "Kopyalandı", download: "Dosya indir", restoreText: "Metinden geri yükle", restoreFile: "Dosyadan geri yükle",
+    erase: "Tüm ilerlemeyi sil", eraseYes: "Evet, sil", close: "Kapat",
+    copiedMsg: "Kopyalandı. Bir nota ya da kendine e-postaya yapıştır.", selectMsg: "Metin seçildi: kopyalamak için Ctrl+C (veya Cmd+C) bas.",
+    restored: "İlerleme geri yüklendi.", badBackup: "Bu metin geçerli bir yedek değil. İlk { ve son } dahil tamamını yapıştır.",
+    eraseWarn: "Bu, bu tarayıcıdaki tüm işaretleri, çözülen alıştırmaları ve seviye seçimlerini siler.", erased: "Tüm ilerleme silindi.",
+    heroSub: "Biyoinformatikten pipeline'lara, veriye ve AI ajanlarına",
+    heroLead: "Her biri üç seviyeli 24 bağımsız kurs. Her seviyede yazılı bir ders, ipucu ve çözümlü çok sayıda alıştırma, portfolyo projesi, seçilmiş videolar, kitaplar ve bloglar ile bir kontrol listesi var. Bir hedef seç ve bilginin bittiği yerden başla. İlerlemen bu tarayıcıda otomatik kaydedilir.",
+    startTerminal: "Terminalle başla", seeCourses: "Kursları gör",
+    cont: "Kaldığın yerden devam et", contBtn: "Devam et",
+    coursesEy: "Kurslar", coursesH: "Ne olmak istiyorsun?",
+    coursesIntro: "Kurslar birbirinden bağımsız; sıra ya da kilit yok. Önerilen sırayı görmek için bir hedef seç ya da istediğin kursu doğrudan aç. Her kursta Başlangıç, Orta ve İleri seviye var; bildiğin kısmı atla.",
+    allPaths: "Tüm kurslar",
+    howEy: "Nasıl çalışır", howH: "Tek kurs, tek seviye, adım adım",
+    rules: [
+      ["Seviyeni seç.", "Her kursun üç seviyesi var. Emin değil misin? “Hangi seviye?” kısmını aç ve zaten yapabildiklerini işaretle."],
+      ["Her şeyi terminalde yap.", "Kopyala düğmesi olsa bile her komutu kendin yaz. Akıcılık okumaktan değil tekrardan gelir."],
+      ["Önce alıştırma, sonra ipucu.", "15 dakika dene, sonra ipucunu, en son çözümü aç. Tek başına tekrar yapabildiğinde alıştırmayı çözüldü olarak işaretle."],
+      ["Projeyi yap ve pushla.", "Her proje, kendin oluşturup pushladığın herkese açık bir GitHub reposuna gider. Portfolyon budur."],
+      ["Kontrol listesini dürüstçe işaretle.", "Sadece yardımsız yapabildiğini işaretle. İşaretlerin burada saklanır; başka cihaza taşımak için Kaydet'i kullan."],
+      ["Önce AI'sız öğren.", "Hata mesajını sonuna kadar oku, sonra dokümana bak (--help, man, resmi siteler). Bir asistana sorarsan açıklamasını iste, kodu kendin yaz."]
+    ],
+    level: { beginner: "Başlangıç", intermediate: "Orta", advanced: "İleri" },
+    lvShort: { beginner: "Baş", intermediate: "Orta", advanced: "İleri" },
+    notSure: "Hangi seviye? Zaten yapabildiklerini işaretle",
+    begCovers: "Başlangıç seviyesi şunları kapsar:", intCovers: "Orta seviye şunları kapsar:",
+    sugStart: "Başlangıç seviyesinden başla.", suggested: "Önerilen seviye:", switchTo: "Geç:", youAreOn: "(zaten buradasın)",
+    byEnd: "Bu seviyenin sonunda", time: "Süre", checklistItems: "kontrol maddesi", exercisesSolved: "alıştırma çözüldü",
+    exercises: "Alıştırmalar", exSub: "İpucunu açmadan önce her birini kendi terminalinde dene.",
+    exercise: "Alıştırma", hint: "İpucu", solution: "Çözüm", markSolved: "Çözdüm", solved: "Çözüldü",
+    project: "Proje", resources: "Daha derine", resSub: "Bu seviye için seçilmiş videolar, kitaplar, bloglar ve dokümanlar.",
+    checklist: "Kontrol listesi", chkSub: "Bir maddeyi yalnızca hiçbir yere bakmadan yapabildiğinde işaretle.",
+    prev: "Önceki", next: "Sonraki", nextPath: "Yolundaki sonraki",
+    goalPath: "Hedef", find: "Kurs ara", findPh: "ör. docker, join", none: "Eşleşen kurs yok.",
+    untr: "Bu kurs henüz Türkçeye çevrilmedi; İngilizcesi gösteriliyor.",
+    rtype: { video: "Videolar", course: "Kurslar", book: "Kitaplar", blog: "Bloglar ve yazılar", docs: "Dokümantasyon", practice: "Pratik", tool: "Araçlar", paper: "Makaleler", other: "Diğer" },
+    done: "tamam", steps: "kurs", track: "Alan"
+  }
+};
+const RORDER = ["video", "course", "book", "blog", "docs", "practice", "tool", "paper", "other"];
+const RALIAS = { article: "blog", post: "blog", tutorial: "course", reference: "docs", doc: "docs", cheatsheet: "docs", interactive: "practice", exercise: "practice", lecture: "video", podcast: "video", community: "other", guide: "docs", website: "other" };
+
+let ui = {};
+try { ui = JSON.parse(localStorage.getItem(UIKEY)) || {}; } catch (e) {}
+const lang = () => root.getAttribute("data-lang") === "tr" ? "tr" : "en";
+const T = () => UI[lang()];
+const L = o => (o && typeof o === "object") ? (o[lang()] || o.en) : o;
+function saveUI() { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) {} }
+
+/* ---------- progress ---------- */
 function blank() { return { topics: {}, last: "", path: "all" }; }
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.topics) return s;
-  } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.topics) return s; } catch (e) {}
   const s = blank();
-  try { // carry over level choices from the previous version of the site
+  try {
     const old = JSON.parse(localStorage.getItem("s2s_progress_v2")) || {};
-    Object.keys(old).forEach(id => {
-      const a = old[id] && old[id].active;
-      if (TIERS.some(t => t.key === a)) s.topics[id] = { tier: a, checks: {} };
-    });
+    Object.keys(old).forEach(id => { const a = old[id] && old[id].active; if (TIERS.includes(a)) s.topics[id] = { tier: a, checks: {} }; });
   } catch (e) {}
   return s;
 }
 let st = load();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
-function ts(id) { return st.topics[id] || (st.topics[id] = { tier: "beginner", checks: {} }); }
-function tierOf(id) { const t = st.topics[id]; return t && t.tier ? t.tier : "beginner"; }
-function checks(id, tier) { const t = ts(id); return t.checks[tier] || (t.checks[tier] = []); }
-function tierData(id, tier) { const T = S.topics[id]; return T && T.tiers[tier] ? parsed(id, tier) : null; }
+function ts(id) { const t = st.topics[id] || (st.topics[id] = { tier: "beginner", checks: {} }); t.checks = t.checks || {}; t.ex = t.ex || {}; return t; }
+function tierOf(id) { const t = st.topics[id]; return t && TIERS.includes(t.tier) ? t.tier : "beginner"; }
+function list(id, kind, tier) { const t = ts(id); return t[kind][tier] || (t[kind][tier] = []); }
 function prog(id, tier) {
-  const d = tierData(id, tier || tierOf(id));
+  tier = tier || tierOf(id);
+  const d = parsed(id, tier);
   if (!d || !d.checks.length) return { done: 0, total: 0 };
-  const c = (st.topics[id] && st.topics[id].checks[tier || tierOf(id)]) || [];
+  const c = (st.topics[id] && st.topics[id].checks && st.topics[id].checks[tier]) || [];
   return { done: c.filter(i => i < d.checks.length).length, total: d.checks.length };
 }
+const pct = p => p.total ? Math.round(100 * p.done / p.total) : 0;
 
-/* ---------- content parser ---------- */
+/* ---------- content ---------- */
+function src(id) { return lang() === "tr" && S.trs[id] ? S.trs[id] : S.topics[id]; }
 function inline(s) {
   return s.split("§").map((part, i) => {
     if (i % 2) return "<code>" + esc(part) + "</code>";
@@ -49,50 +137,53 @@ function inline(s) {
     return h;
   }).join("");
 }
+function hlCode(code, lang) {
+  const cm = /^(sql)$/i.test(lang) ? "--" : /^(groovy|nextflow|nf|js|javascript|ts|java|c|cpp|rust|go)$/i.test(lang) ? "//" : "#";
+  return code.split("\n").map(line => {
+    const e = esc(line);
+    const t = line.trimStart();
+    if (t.startsWith(cm) && !(cm === "#" && /^#(!|SBATCH|PBS|\$)/.test(t))) return '<span class="c">' + e + "</span>";
+    const k = line.indexOf("  " + cm + " ");
+    if (k > 0) return esc(line.slice(0, k)) + '<span class="c">' + esc(line.slice(k)) + "</span>";
+    return e;
+  }).join("\n");
+}
 function blocks(lines) {
   let out = "", i = 0;
-  const isSpecial = l => /^(~~~|#{2,3} |- |\d+\. |> |!> )/.test(l) || l.includes("¦");
+  const special = l => /^(~~~|#{2,3} |- |\d+\. |> |!> )/.test(l) || l.trim().startsWith("¦");
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
     if (l.startsWith("~~~")) {
-      const lang = l.slice(3).trim(); const code = []; i++;
+      const lg = l.slice(3).trim(); const code = []; i++;
       while (i < lines.length && !lines[i].startsWith("~~~")) code.push(lines[i++]);
       i++;
-      out += '<div class="code">' + (lang ? '<span class="lang">' + esc(lang) + "</span>" : "") +
-        '<button class="copy" type="button">Copy</button><pre><code>' + esc(code.join("\n")) + "</code></pre></div>";
+      out += '<div class="code">' + (lg ? '<span class="lang">' + esc(lg) + "</span>" : "") +
+        '<button class="copy" type="button">' + T().copy + "</button><pre><code>" + hlCode(code.join("\n"), lg) + "</code></pre></div>";
     } else if (/^#{2,3} /.test(l)) {
       const n = l.startsWith("### ") ? 3 : 2;
       out += "<h" + n + ">" + inline(l.slice(n + 1)) + "</h" + n + ">"; i++;
-    } else if (l.startsWith("- ")) {
-      let h = "<ul>";
-      while (i < lines.length && lines[i].startsWith("- ")) {
-        let item = lines[i++].slice(2);
+    } else if (l.startsWith("- ") || /^\d+\. /.test(l)) {
+      const ord = !l.startsWith("- "), re = ord ? /^\d+\. / : /^- /;
+      let h = ord ? "<ol>" : "<ul>";
+      while (i < lines.length && re.test(lines[i])) {
+        let item = lines[i++].replace(re, "");
         while (i < lines.length && lines[i].startsWith("  ") && lines[i].trim()) item += " " + lines[i++].trim();
         h += "<li>" + inline(item) + "</li>";
       }
-      out += h + "</ul>";
-    } else if (/^\d+\. /.test(l)) {
-      let h = "<ol>";
-      while (i < lines.length && /^\d+\. /.test(lines[i])) {
-        let item = lines[i++].replace(/^\d+\. /, "");
-        while (i < lines.length && lines[i].startsWith("  ") && lines[i].trim()) item += " " + lines[i++].trim();
-        h += "<li>" + inline(item) + "</li>";
-      }
-      out += h + "</ol>";
-    } else if (l.includes("¦")) {
+      out += h + (ord ? "</ol>" : "</ul>");
+    } else if (l.trim().startsWith("¦")) {
       const rows = [];
-      while (i < lines.length && lines[i].includes("¦")) rows.push(lines[i++].trim().replace(/^¦|¦$/g, "").split("¦").map(c => c.trim()));
-      out += '<div class="scroll"><table><thead><tr>' + rows[0].map(c => "<th>" + inline(c) + "</th>").join("") +
-        "</tr></thead><tbody>" + rows.slice(1).map(r => "<tr>" + r.map(c => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") +
-        "</tbody></table></div>";
+      while (i < lines.length && lines[i].trim().startsWith("¦")) rows.push(lines[i++].trim().replace(/^¦|¦$/g, "").split("¦").map(c => c.trim()));
+      out += '<div class="tbl"><table><thead><tr>' + rows[0].map(c => "<th>" + inline(c) + "</th>").join("") +
+        "</tr></thead><tbody>" + rows.slice(1).map(r => "<tr>" + r.map(c => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
     } else if (l.startsWith("> ") || l.startsWith("!> ")) {
-      const w = l.startsWith("!"); const pre = w ? "!> " : "> "; const t = [];
+      const w = l.startsWith("!"), pre = w ? "!> " : "> ", t = [];
       while (i < lines.length && lines[i].startsWith(pre)) t.push(lines[i++].slice(pre.length));
-      out += '<p class="' + (w ? "warn" : "note") + '">' + inline(t.join(" ")) + "</p>";
+      out += '<div class="note' + (w ? " warn" : "") + '">' + inline(t.join(" ")) + "</div>";
     } else {
       const t = [];
-      while (i < lines.length && lines[i].trim() && !isSpecial(lines[i])) t.push(lines[i++].trim());
+      while (i < lines.length && lines[i].trim() && !special(lines[i])) t.push(lines[i++].trim());
       out += "<p>" + inline(t.join(" ")) + "</p>";
     }
   }
@@ -100,9 +191,11 @@ function blocks(lines) {
 }
 const cache = {};
 function parsed(id, tier) {
-  const k = id + "/" + tier;
+  const s = src(id);
+  if (!s || !s.tiers || !s.tiers[tier]) return null;
+  const k = (s === S.topics[id] ? "en" : "tr") + "/" + id + "/" + tier;
   if (cache[k]) return cache[k];
-  const raw = S.topics[id].tiers[tier].replace(/\$\\\{/g, "${").replace(/\r/g, "");
+  const raw = s.tiers[tier].replace(/\$\\\{/g, "${").replace(/\r/g, "");
   const d = { time: "", goals: [], lesson: [], ex: [], project: [], res: [], checks: [] };
   let mode = "lesson", cur = null, fence = false;
   raw.split("\n").forEach(line => {
@@ -114,14 +207,12 @@ function parsed(id, tier) {
       else if (cur) cur[mode].push(line);
       return;
     }
-    const [, k2, v] = m;
+    const k2 = m[1], v = m[2];
     if (k2 === "time") d.time = v;
     else if (k2 === "goal") d.goals.push(v);
     else if (k2 === "check") d.checks.push(v);
-    else if (k2 === "res") {
-      const p = v.split("|").map(x => x.trim());
-      d.res.push({ type: p[0], name: p[1], url: p[2], note: p[3] || "" });
-    } else if (k2 === "ex") { cur = { q: [], hint: [], sol: [] }; d.ex.push(cur); mode = "q"; if (v) cur.q.push(v); }
+    else if (k2 === "res") { const p = v.split("|").map(x => x.trim()); d.res.push({ type: (p[0] || "other").toLowerCase(), name: p[1], url: p[2], note: p.slice(3).join(" | ") }); }
+    else if (k2 === "ex") { cur = { q: [], hint: [], sol: [] }; d.ex.push(cur); mode = "q"; if (v) cur.q.push(v); }
     else if (k2 === "hint" || k2 === "sol") { mode = k2; if (v && cur) cur[k2].push(v); }
     else if (k2 === "project") { mode = "project"; cur = null; if (v) d.project.push(v); }
     else if (k2 === "lesson") { mode = "lesson"; cur = null; }
@@ -130,225 +221,254 @@ function parsed(id, tier) {
 }
 
 /* ---------- helpers ---------- */
-function allIds() { return S.tracks.flatMap(t => t.topics).filter(id => S.topics[id]); }
-function pathObj() { return S.paths.find(p => p.id === st.path) || null; }
-function order() { const p = pathObj(); return p ? p.topics.filter(id => S.topics[id]) : allIds(); }
-function trackOf(id) { return S.tracks.find(t => t.topics.includes(id)); }
-function pct(p) { return p.total ? Math.round(100 * p.done / p.total) : 0; }
-
-function meter() {
+const allIds = () => S.tracks.flatMap(t => t.topics).filter(id => S.topics[id]);
+const pathObj = () => S.paths.find(p => p.id === st.path) || null;
+const order = () => { const p = pathObj(); return p ? p.topics.filter(id => S.topics[id]) : allIds(); };
+const trackOf = id => S.tracks.find(t => t.topics.includes(id));
+const title = id => src(id).title;
+function applyStatic() {
+  document.querySelectorAll("[data-t]").forEach(el => { const v = T()[el.dataset.t]; if (typeof v === "string") el.textContent = v; });
+  $("#langTxt").textContent = lang() === "tr" ? "EN" : "TR";
+  $("#searchBox") && ($("#searchBox").placeholder = T().findPh);
+}
+function ring() {
   let d = 0, t = 0;
   order().forEach(id => { const p = prog(id); d += p.done; t += p.total; });
-  const v = t ? Math.round(100 * d / t) : 0;
-  $("#meter-t").textContent = v + "% done" + (pathObj() ? " on this path" : "");
-  $("#meter-b").style.width = v + "%";
+  const v = t ? d / t : 0;
+  $("#ringBar").style.strokeDashoffset = String(94.25 * (1 - v));
+  $("#ringTxt").textContent = Math.round(v * 100) + "%";
+  $("#ring").title = Math.round(v * 100) + "% " + T().done;
 }
 
 /* ---------- sidebar ---------- */
 let q = "";
-function topicLink(id, cur, num) {
-  const T = S.topics[id], p = prog(id);
-  const full = p.total && p.done === p.total;
-  const lab = TIERS.find(t => t.key === tierOf(id)).label.slice(0, 3);
-  return '<li><a href="#' + id + '"' + (id === cur ? ' class="on" aria-current="page"' : "") + ">" +
-    (num ? '<span class="n' + (full ? " ok" : "") + '">' + num + "</span>" : "") +
-    '<span class="nm">' + esc(T.title) + '</span><span class="st">' + lab + " · " + pct(p) + "%</span></a></li>";
+function sideItem(id, cur, n) {
+  const p = prog(id), full = p.total && p.done === p.total;
+  return '<a class="lv' + (id === cur ? " on" : "") + (full ? " done" : "") + '" href="#' + id + '"' + (id === cur ? ' aria-current="page"' : "") +
+    '><span class="n">' + (full ? "✓" : n) + "</span><span>" + esc(title(id)) + '</span><span class="pct">' + T().lvShort[tierOf(id)] + " · " + pct(p) + "%</span></a>";
 }
 function side(cur) {
-  const p = pathObj();
-  let h = '<a class="side-home' + (!cur ? " on" : "") + '" href="#home">Home</a>' +
-    '<label class="field">Goal path<select id="path"><option value="all">All topics</option>' +
-    S.paths.map(x => '<option value="' + x.id + '"' + (x.id === st.path ? " selected" : "") + ">" + esc(x.title) + "</option>").join("") +
-    '</select></label><label class="field">Find a topic<input id="q" type="search" placeholder="e.g. docker, joins" value="' + esc(q) + '"></label>';
-  const match = id => { if (!q) return true; const T = S.topics[id]; return (T.title + " " + T.blurb + " " + id).toLowerCase().includes(q.toLowerCase()); };
+  const t = T(), p = pathObj();
+  let h = '<a class="back" href="#home">← ' + t.home + "</a>" +
+    "<label>" + t.goalPath + '<select id="pathSel"><option value="all">' + t.allPaths + "</option>" +
+    S.paths.map(x => '<option value="' + x.id + '"' + (x.id === st.path ? " selected" : "") + ">" + esc(L(x.title)) + "</option>").join("") + "</select></label>" +
+    "<label>" + t.find + '<input id="searchBox" type="search" placeholder="' + esc(t.findPh) + '" value="' + esc(q) + '"></label>';
+  const match = id => { if (!q) return true; const s = src(id), e = S.topics[id]; return (s.title + " " + s.blurb + " " + e.title + " " + id).toLowerCase().includes(q.toLowerCase()); };
   if (p && !q) {
-    h += '<div class="grp"><b>' + esc(p.title) + ' path</b><ul class="tl">' + p.topics.filter(id => S.topics[id]).map((id, i) => topicLink(id, cur, i + 1)).join("") + "</ul></div>";
+    h += '<div class="grp">' + esc(L(p.title)) + "</div>" + p.topics.filter(id => S.topics[id]).map((id, i) => sideItem(id, cur, i + 1)).join("");
     const rest = allIds().filter(id => !p.topics.includes(id));
-    h += '<details class="more grp"' + (rest.includes(cur) ? " open" : "") + "><summary>Other topics (" + rest.length + ')</summary><ul class="tl">' + rest.map(id => topicLink(id, cur)).join("") + "</ul></details>";
+    if (rest.length) h += '<div class="grp">+</div>' + rest.map((id, i) => sideItem(id, cur, "·")).join("");
   } else {
-    S.tracks.forEach(t => {
-      const ids = t.topics.filter(id => S.topics[id] && match(id));
-      if (ids.length) h += '<div class="grp"><b>' + esc(t.title) + '</b><ul class="tl">' + ids.map(id => topicLink(id, cur)).join("") + "</ul></div>";
+    let any = false;
+    S.tracks.forEach(tr => {
+      const ids = tr.topics.filter(id => S.topics[id] && match(id));
+      if (ids.length) { any = true; h += '<div class="grp">' + esc(L(tr.title)) + "</div>" + ids.map((id, i) => sideItem(id, cur, i + 1)).join(""); }
     });
-    if (q && !allIds().some(match)) h += '<p class="field">No topic matches.</p>';
+    if (!any) h += '<p class="grp">' + t.none + "</p>";
   }
-  const el = $("#side"), y = el.scrollTop, hadFocus = document.activeElement && document.activeElement.id === "q";
+  const el = $("#side"), y = el.scrollTop, focus = document.activeElement && document.activeElement.id === "searchBox";
   el.innerHTML = h; el.scrollTop = y;
-  if (hadFocus) { const i = $("#q"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  if (focus) { const i = $("#searchBox"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
 /* ---------- home ---------- */
 function home() {
+  const t = T(), p = pathObj();
   const last = st.last && S.topics[st.last] ? st.last : "";
-  let h = '<section class="band"><h1>Sequence to System</h1><p>Short lessons, exercises with hints and solutions, and checklists for growing from bioinformatics into pipeline engineering, data work and AI agents. Pick a goal path, choose your level in each topic, and work on one topic at a time.</p></section>';
+  let h = '<section class="hero"><h1>Sequence<br>to System</h1><p class="sub">' + t.heroSub + '</p><p class="lead">' + t.heroLead +
+    '</p><div class="actions"><a class="btn" href="#terminal">' + t.startTerminal + '</a><a class="btn ghost" href="#courses">' + t.seeCourses + "</a></div>";
   if (last) {
-    const p = prog(last);
-    h += '<div class="cont"><div><small>Continue where you left off</small><b>' + esc(S.topics[last].title) + "</b> · " +
-      TIERS.find(t => t.key === tierOf(last)).label + " · " + pct(p) + '% done</div><a class="btn main" href="#' + last + '">Continue</a></div>';
+    const pr = prog(last);
+    h += '<div class="cont" style="margin-top:28px"><div><small>' + t.cont + "</small><b>" + esc(title(last)) + "</b> · " + t.level[tierOf(last)] + " · " + pct(pr) + "%</div><a class=\"btn small\" href=\"#" + last + '">' + t.contBtn + "</a></div>";
   }
-  h += '<h2>Choose a goal path</h2><p>Paths only set an order. You can open any topic at any time, and every topic has three levels, so you never have to sit through basics you already know.</p><div class="paths">';
-  S.paths.forEach(p => {
-    const ids = p.topics.filter(id => S.topics[id]);
-    let d = 0, t = 0; ids.forEach(id => { const x = prog(id); d += x.done; t += x.total; });
-    h += '<div class="pcard' + (p.id === st.path ? " on" : "") + '"><h3>' + esc(p.title) + "</h3><p>" + esc(p.text) + '</p><ol class="steps">' +
-      ids.map(id => "<li>" + esc(S.topics[id].title) + "</li>").join("") + '</ol><div class="bar"><i style="width:' + (t ? Math.round(100 * d / t) : 0) + '%"></i></div>' +
-      '<button class="btn' + (p.id === st.path ? " main" : "") + '" type="button" data-path="' + p.id + '">' + (p.id === st.path ? "Following this path" : "Follow this path") + "</button></div>";
+  h += '</section><section class="sec" id="courses"><div class="eyebrow">' + t.coursesEy + '</div><h2 class="h2">' + t.coursesH + '</h2><p class="intro">' + t.coursesIntro + "</p>";
+  h += '<div class="paths" role="group"><button type="button" data-path="all" class="' + (!p ? "on" : "") + '">' + t.allPaths + "</button>" +
+    S.paths.map(x => '<button type="button" data-path="' + x.id + '" class="' + (p && p.id === x.id ? "on" : "") + '">' + esc(L(x.title)) + "</button>").join("") + "</div>";
+  h += '<p class="pnote">' + (p ? esc(L(p.text)) + " · " + p.topics.length + " " + t.steps : "") + "</p>";
+  const step = id => p ? p.topics.indexOf(id) : -1;
+  S.tracks.forEach(tr => {
+    const ids = tr.topics.filter(id => S.topics[id]);
+    h += '<div class="cat">' + esc(L(tr.title)) + '</div><div class="cards' + (p ? " filtered" : "") + '">';
+    ids.forEach(id => {
+      const pr = prog(id), k = step(id), full = pr.total && pr.done === pr.total;
+      h += '<a class="lcard' + (k >= 0 ? " inpath" : "") + (full ? " done" : "") + '" href="#' + id + '">' + (k >= 0 ? '<span class="step">' + (k + 1) + "</span>" : "") +
+        "<h3>" + esc(title(id)) + "</h3><p>" + esc(src(id).blurb) + '</p><div class="meta"><span class="tag">' + t.level[tierOf(id)] + "</span><span>" + pct(pr) + "%</span></div>" +
+        '<div class="pbar"><i style="width:' + pct(pr) + '%"></i></div></a>';
+    });
+    h += "</div>";
   });
-  h += "</div>";
-  h += '<h2>How each topic works</h2><ol class="rules">' +
-    "<li><b>Pick your level.</b> Each topic has Beginner, Intermediate and Advanced. Not sure? Open “Not sure which level?” and tick what you can already do.</li>" +
-    "<li><b>Read the lesson, then type every example yourself.</b> Copy buttons are there for long commands; short ones are worth typing.</li>" +
-    "<li><b>Do the exercises before opening hints.</b> Try for 15 minutes, then open the hint, then the solution.</li>" +
-    "<li><b>Build the project.</b> Put it in a public GitHub repository; this becomes your portfolio.</li>" +
-    "<li><b>Tick the checklist only when you can do it without help.</b> Your ticks are saved in this browser. Use “Save &amp; restore” to move them to another device.</li></ol>";
-  h += '<h2>Working without AI</h2><ol class="rules">' +
-    "<li>Read the error message to the end before searching. Most say exactly what is wrong.</li>" +
-    "<li>Search the official documentation first (§--help§, §man§, §help()§, docs sites).</li>" +
-    "<li>If you use an assistant, ask it to explain, not to write. Then close it and write the code yourself.</li>" +
-    "<li>Keep a personal notes file of commands and fixes. Writing it down is what makes it stick.</li></ol>";
-  return h.replace(/§(.+?)§/g, "<code>$1</code>");
+  h += '</section><section class="sec"><div class="eyebrow">' + t.howEy + '</div><h2 class="h2">' + t.howH + '</h2><ol class="rules">' +
+    t.rules.map(r => "<li><b>" + r[0] + "</b> " + esc(r[1]) + "</li>").join("") + "</ol></section>";
+  return h;
 }
 
 /* ---------- topic ---------- */
 function topicView(id) {
-  const T = S.topics[id], tier = tierOf(id), d = parsed(id, tier), tr = trackOf(id);
-  const done = checks(id, tier);
-  let h = '<div class="crumb">' + esc(tr ? tr.title : "") + "</div><h1>" + esc(T.title) + '</h1><p class="lede">' + esc(T.blurb) + "</p>";
-  h += '<div class="seg" role="group" aria-label="Level">' + TIERS.map(t => {
-    const p = prog(id, t.key);
-    return '<button type="button" data-tier="' + t.key + '" aria-pressed="' + (t.key === tier) + '"><b>' + t.label + "</b><small>" +
-      (p.total && p.done === p.total ? '<span class="ok">Complete</span>' : p.done ? p.done + " of " + p.total + " done" : esc(parsed(id, t.key).time)) + "</small></button>";
-  }).join("") + "</div>";
-  const b = parsed(id, "beginner").goals, m = parsed(id, "intermediate").goals;
-  h += '<details class="place"><summary>Not sure which level? Tick what you can already do</summary><p>Beginner level covers:</p>' +
-    b.map((g, i) => '<label><input type="checkbox" data-pl="b' + i + '"><span>' + inline(g) + "</span></label>").join("") +
-    "<p>Intermediate level covers:</p>" +
-    m.map((g, i) => '<label><input type="checkbox" data-pl="m' + i + '"><span>' + inline(g) + "</span></label>").join("") +
-    '<p id="pl-out" aria-live="polite">Start with Beginner.</p></details>';
+  const t = T(), s = src(id), tier = tierOf(id), d = parsed(id, tier), tr = trackOf(id);
+  const doneC = list(id, "checks", tier), doneE = list(id, "ex", tier);
   const p = prog(id);
-  h += '<div class="meta"><span>Time: ' + esc(d.time) + "</span><span>" + p.done + " of " + p.total + ' checklist items</span><div class="bar"><i style="width:' + pct(p) + '%"></i></div></div>';
-  h += '<div class="goal"><b>By the end you can</b><ul>' + d.goals.map(g => "<li>" + inline(g) + "</li>").join("") + "</ul></div>";
+  let h = '<header class="thead"><div class="eyebrow">' + esc(L(tr.title)) + "</div><h1>" + esc(s.title) + '</h1><p class="goal">' + esc(s.blurb) + "</p>";
+  h += '<div class="tiers" role="group" aria-label="Level">' + TIERS.map(k => {
+    const pp = prog(id, k), dd = parsed(id, k);
+    return '<button type="button" data-tier="' + k + '" aria-pressed="' + (k === tier) + '"><b>' + t.level[k] + "</b><small>" +
+      (pp.total && pp.done === pp.total ? "✓ " + t.done : pp.done ? pp.done + "/" + pp.total : esc(dd ? dd.time : "")) + "</small></button>";
+  }).join("") + "</div>";
+  h += '<div class="facts"><span class="tag">' + t.time + ": " + esc(d.time) + '</span><span class="tag">' + doneE.filter(i => i < d.ex.length).length + "/" + d.ex.length + " " + t.exercisesSolved +
+    '</span><span class="tag">' + p.done + "/" + p.total + " " + t.checklistItems + '</span></div><div class="pbar"><i style="width:' + pct(p) + '%"></i></div>';
+  if (lang() === "tr" && !S.trs[id]) h += '<div class="untr">' + t.untr + "</div>";
+  const b = parsed(id, "beginner"), m = parsed(id, "intermediate");
+  h += '<details class="place"><summary>' + t.notSure + "</summary><p>" + t.begCovers + "</p>" +
+    b.goals.map((g, i) => '<label><input type="checkbox" data-pl="b' + i + '"><span>' + inline(g) + "</span></label>").join("") +
+    "<p>" + t.intCovers + "</p>" + m.goals.map((g, i) => '<label><input type="checkbox" data-pl="m' + i + '"><span>' + inline(g) + "</span></label>").join("") +
+    '<p id="plOut" aria-live="polite">' + t.sugStart + "</p></details>";
+  h += '<div class="outcomes"><b>' + t.byEnd + "</b><ul>" + d.goals.map(g => "<li>" + inline(g) + "</li>").join("") + "</ul></div></header>";
   h += '<article class="lesson">' + blocks(d.lesson);
   if (d.ex.length) {
-    h += '<h2 id="exercises">Exercises</h2><ol class="ex">' + d.ex.map(e =>
-      '<li><div class="q">' + blocks(e.q) + "</div>" +
-      (e.hint.length ? "<details><summary>Hint</summary><div>" + blocks(e.hint) + "</div></details>" : "") +
-      (e.sol.length ? "<details><summary>Solution</summary><div>" + blocks(e.sol) + "</div></details>" : "") + "</li>").join("") + "</ol>";
+    h += '<h2 class="blk-title" id="exercises">' + t.exercises + '</h2><p class="blk-sub">' + t.exSub + "</p>";
+    d.ex.forEach((e, i) => {
+      const ok = doneE.includes(i);
+      h += '<div class="ex' + (ok ? " solved" : "") + '"><div class="bhead"><span class="badge">' + t.exercise + " " + (i + 1) + "</span></div>" +
+        '<div class="q">' + blocks(e.q) + '</div><div class="ex-tools">' +
+        (e.hint.length ? '<button class="linkbtn" type="button" data-show="h' + i + '" aria-expanded="false">' + t.hint + "</button>" : "") +
+        (e.sol.length ? '<button class="linkbtn" type="button" data-show="s' + i + '" aria-expanded="false">' + t.solution + "</button>" : "") +
+        '<button class="linkbtn mark' + (ok ? " on" : "") + '" type="button" data-solve="' + i + '" aria-pressed="' + ok + '">' + (ok ? "✓ " + t.solved : t.markSolved) + "</button></div>" +
+        (e.hint.length ? '<div class="hidebox" id="h' + i + '" hidden><div class="lbl">' + t.hint + '</div><div class="hint">' + blocks(e.hint) + "</div></div>" : "") +
+        (e.sol.length ? '<div class="hidebox" id="s' + i + '" hidden><div class="lbl">' + t.solution + "</div>" + blocks(e.sol) + "</div>" : "") + "</div>";
+    });
   }
-  if (d.project.length) h += '<h2 id="project">Project</h2><div class="proj">' + blocks(d.project) + "</div>";
+  if (d.project.length) h += '<h2 class="blk-title" id="project">' + t.project + '</h2><div class="proj">' + blocks(d.project) + "</div>";
   h += "</article>";
-  if (d.res.length) h += '<h2 id="resources">Go deeper</h2><ul class="res">' + d.res.map(r =>
-    '<li><span class="k">' + esc(r.type) + '</span><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.name) + "</a>" + (r.note ? "<span>" + inline(r.note) + "</span>" : "") + "</li>").join("") + "</ul>";
-  if (d.checks.length) h += '<h2 id="checklist">Checklist</h2><p>Tick an item only when you can do it without looking anything up.</p><ul class="chk">' + d.checks.map((c, i) =>
-    '<li><label><input type="checkbox" data-chk="' + i + '"' + (done.includes(i) ? " checked" : "") + "><span>" + inline(c) + "</span></label></li>").join("") + "</ul>";
-  const o = order(), k = o.indexOf(id);
-  const pv = k > 0 ? o[k - 1] : "", nx = k >= 0 && k < o.length - 1 ? o[k + 1] : "";
-  h += '<nav class="pn" aria-label="Next and previous">' +
-    (pv ? '<a href="#' + pv + '"><small>Previous</small>' + esc(S.topics[pv].title) + "</a>" : "") +
-    (nx ? '<a class="nx" href="#' + nx + '"><small>Next' + (pathObj() ? " on your path" : "") + "</small>" + esc(S.topics[nx].title) + "</a>" : "") + "</nav>";
+  if (d.res.length) {
+    h += '<h2 class="blk-title" id="resources">' + t.resources + '</h2><p class="blk-sub">' + t.resSub + "</p>";
+    const groups = {};
+    d.res.forEach(r => { let k = RALIAS[r.type] || r.type; if (!RORDER.includes(k)) k = "other"; (groups[k] = groups[k] || []).push(r); });
+    RORDER.filter(k => groups[k]).forEach(k => {
+      h += '<div class="res-grp"><h3>' + t.rtype[k] + '</h3><ul class="res">' + groups[k].map(r => {
+        let host = ""; try { host = new URL(r.url).hostname.replace(/^www\./, ""); } catch (e) {}
+        return '<li><a href="' + esc(r.url) + '" target="_blank" rel="noopener"><b>' + esc(r.name) + "</b>" + (r.note ? "<span>" + inline(r.note) + "</span>" : "") + "<small>" + esc(host) + "</small></a></li>";
+      }).join("") + "</ul></div>";
+    });
+  }
+  if (d.checks.length) h += '<h2 class="blk-title" id="checklist">' + t.checklist + '</h2><p class="blk-sub">' + t.chkSub + '</p><ul class="chk">' + d.checks.map((c, i) =>
+    '<li><label><input type="checkbox" data-chk="' + i + '"' + (doneC.includes(i) ? " checked" : "") + "><span>" + inline(c) + "</span></label></li>").join("") + "</ul>";
+  const o = order(), k = o.indexOf(id), pv = k > 0 ? o[k - 1] : "", nx = k >= 0 && k < o.length - 1 ? o[k + 1] : "";
+  h += '<nav class="pn">' + (pv ? '<a href="#' + pv + '"><small>← ' + t.prev + "</small>" + esc(title(pv)) + "</a>" : "") +
+    (nx ? '<a class="nx" href="#' + nx + '"><small>' + (pathObj() ? t.nextPath : t.next) + " →</small>" + esc(title(nx)) + "</a>" : "") + "</nav>";
   return h;
 }
 
 /* ---------- router ---------- */
-function cur() { const h = location.hash.slice(1); return S.topics[h] ? h : ""; }
+const cur = () => { const h = location.hash.slice(1); return S.topics[h] ? h : ""; };
 function render(scroll) {
   const id = cur();
   if (id) { st.last = id; save(); }
+  $("#layout").classList.toggle("home", !id);
   side(id);
-  $("#main").innerHTML = '<div class="wrap">' + (id ? topicView(id) : home()) + "</div>";
-  document.title = (id ? S.topics[id].title + " · " : "") + "Sequence to System";
-  meter();
-  if (scroll) window.scrollTo(0, 0);
+  $("#main").innerHTML = id ? topicView(id) : home();
+  document.title = (id ? title(id) + " · " : "") + "Sequence to System";
+  applyStatic(); ring();
+  if (scroll) {
+    const h = location.hash.slice(1);
+    if (!id && h && h !== "home" && document.getElementById(h)) document.getElementById(h).scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
 }
 function refresh() { const y = window.scrollY; render(false); window.scrollTo(0, y); }
 window.addEventListener("hashchange", () => { closeSide(); render(true); });
 
 /* ---------- events ---------- */
-document.addEventListener("click", e => {
-  const t = e.target.closest("button,a");
-  if (!t) return;
-  if (t.matches(".copy")) {
-    const code = t.parentNode.querySelector("code").textContent;
-    copy(code).then(ok => { t.textContent = ok ? "Copied" : "Select & copy"; setTimeout(() => (t.textContent = "Copy"), 1500); });
-  } else if (t.dataset.tier) {
-    ts(cur()).tier = t.dataset.tier; save(); refresh();
-  } else if (t.dataset.path) {
-    st.path = st.path === t.dataset.path ? "all" : t.dataset.path; save(); refresh();
-  } else if (t.dataset.go) {
-    ts(cur()).tier = t.dataset.go; save(); render(true);
-  }
-});
-document.addEventListener("change", e => {
-  const t = e.target;
-  if (t.id === "path") { st.path = t.value; save(); refresh(); }
-  else if (t.dataset.chk !== undefined) {
-    const id = cur(), arr = checks(id, tierOf(id)), i = +t.dataset.chk;
-    const k = arr.indexOf(i);
-    if (t.checked && k < 0) arr.push(i); if (!t.checked && k >= 0) arr.splice(k, 1);
-    save(); refresh();
-  } else if (t.dataset.pl !== undefined) {
-    const box = t.closest(".place");
-    const all = p => [...box.querySelectorAll('[data-pl^="' + p + '"]')];
-    const bOk = all("b").every(x => x.checked), mOk = all("m").every(x => x.checked);
-    const sug = bOk && mOk ? "advanced" : bOk ? "intermediate" : "beginner";
-    const lab = TIERS.find(x => x.key === sug).label;
-    $("#pl-out").innerHTML = "Suggested level: <b>" + lab + "</b>" +
-      (sug !== tierOf(cur()) ? ' <button class="btn small" type="button" data-go="' + sug + '">Switch to ' + lab + "</button>" : " (you are on it)");
-  }
-});
-document.addEventListener("input", e => { if (e.target.id === "q") { q = e.target.value; side(cur()); } });
-
-/* mobile drawer */
-const sideEl = $("#side"), menu = $("#menu");
-function closeSide() { sideEl.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }
-menu.addEventListener("click", () => { const o = sideEl.classList.toggle("open"); menu.setAttribute("aria-expanded", String(o)); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeSide(); closeBk(); } });
-
-/* ---------- backup dialog ---------- */
-const bk = $("#backup"), msg = $("#bk-msg");
 function copy(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false);
   return Promise.resolve(false);
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button,a");
+  if (!b) return;
+  const id = cur();
+  if (b.matches(".copy")) {
+    copy(b.parentNode.querySelector("code").textContent).then(ok => { b.textContent = ok ? T().copied : "Ctrl+C"; setTimeout(() => (b.textContent = T().copy), 1500); });
+  } else if (b.dataset.tier) { ts(id).tier = b.dataset.tier; save(); refresh(); }
+  else if (b.dataset.path) { st.path = b.dataset.path; save(); const y = window.scrollY; render(false); window.scrollTo(0, y); }
+  else if (b.dataset.go) { ts(id).tier = b.dataset.go; save(); render(true); }
+  else if (b.dataset.show) {
+    const box = document.getElementById(b.dataset.show), open = box.hidden;
+    box.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  } else if (b.dataset.solve !== undefined) {
+    const arr = list(id, "ex", tierOf(id)), i = +b.dataset.solve, k = arr.indexOf(i);
+    if (k < 0) arr.push(i); else arr.splice(k, 1);
+    save();
+    const on = k < 0, card = b.closest(".ex");
+    card.classList.toggle("solved", on); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    b.textContent = on ? "✓ " + T().solved : T().markSolved;
+    const d = parsed(id, tierOf(id)), tag = $(".facts .tag:nth-child(2)");
+    if (tag) tag.textContent = arr.filter(x => x < d.ex.length).length + "/" + d.ex.length + " " + T().exercisesSolved;
+  }
+});
+document.addEventListener("change", e => {
+  const el = e.target, id = cur();
+  if (el.id === "pathSel") { st.path = el.value; save(); refresh(); }
+  else if (el.dataset.chk !== undefined) {
+    const arr = list(id, "checks", tierOf(id)), i = +el.dataset.chk, k = arr.indexOf(i);
+    if (el.checked && k < 0) arr.push(i); if (!el.checked && k >= 0) arr.splice(k, 1);
+    save(); refresh();
+  } else if (el.dataset.pl !== undefined) {
+    const box = el.closest(".place"), all = p => [...box.querySelectorAll('[data-pl^="' + p + '"]')];
+    const bOk = all("b").every(x => x.checked), mOk = all("m").every(x => x.checked);
+    const sug = bOk && mOk ? "advanced" : bOk ? "intermediate" : "beginner", lab = T().level[sug];
+    $("#plOut").innerHTML = T().suggested + " <b>" + lab + "</b> " +
+      (sug !== tierOf(id) ? '<button class="linkbtn" type="button" data-go="' + sug + '">' + T().switchTo + " " + lab + "</button>" : T().youAreOn);
+  }
+});
+document.addEventListener("input", e => { if (e.target.id === "searchBox") { q = e.target.value; side(cur()); } });
+
+$("#themeBtn").addEventListener("click", () => {
+  const th = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  root.setAttribute("data-theme", th); ui.theme = th; saveUI();
+});
+$("#langBtn").addEventListener("click", () => {
+  const lg = lang() === "tr" ? "en" : "tr";
+  root.setAttribute("data-lang", lg); root.lang = lg; ui.lang = lg; saveUI(); refresh();
+});
+
+/* mobile drawer */
+const sideEl = $("#side"), menu = $("#menuBtn");
+function closeSide() { sideEl.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }
+menu.addEventListener("click", () => { const o = sideEl.classList.toggle("open"); menu.setAttribute("aria-expanded", String(o)); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeSide(); closeBk(); } });
+
+/* backup */
+const bk = $("#backup"), msg = $("#bkMsg");
 function openBk() {
-  $("#bk-text").value = JSON.stringify({ app: "sequence-to-system", version: 3, saved: new Date().toISOString(), data: st }, null, 1);
-  msg.textContent = ""; $("#bk-reset2").hidden = true;
-  $("#bk-dl").hidden = !/github\.io$|^localhost$|^127\.|^$/.test(location.hostname);
-  bk.hidden = false; $("#bk-copy").focus();
+  $("#bkText").value = JSON.stringify({ app: "sequence-to-system", version: 3, saved: new Date().toISOString(), data: st }, null, 1);
+  msg.textContent = ""; $("#bkReset2").hidden = true;
+  $("#bkDl").hidden = !/github\.io$|^localhost$|^127\.|^$/.test(location.hostname);
+  bk.hidden = false; $("#bkCopy").focus();
 }
 function closeBk() { bk.hidden = true; }
 function restore(text) {
   try {
     const o = JSON.parse(text), d = o.data || o;
     if (!d || typeof d.topics !== "object") throw 0;
-    st = Object.assign(blank(), d); save(); render(false);
-    msg.textContent = "Progress restored.";
-  } catch (e) { msg.textContent = "That text is not a valid backup. Paste the whole thing, including the first { and last }."; }
+    st = Object.assign(blank(), d); save(); render(false); msg.textContent = T().restored;
+  } catch (e) { msg.textContent = T().badBackup; }
 }
-$("#open-backup").addEventListener("click", openBk);
-$("#bk-close").addEventListener("click", closeBk);
+$("#bkBtn").addEventListener("click", openBk);
+$("#bkClose").addEventListener("click", closeBk);
 bk.addEventListener("click", e => { if (e.target === bk) closeBk(); });
-$("#bk-copy").addEventListener("click", () => {
-  const ta = $("#bk-text");
-  copy(ta.value).then(ok => {
-    if (!ok) { ta.focus(); ta.select(); }
-    msg.textContent = ok ? "Copied. Paste it into a note or email to yourself." : "Text selected: press Ctrl+C (or Cmd+C) to copy.";
-  });
+$("#bkCopy").addEventListener("click", () => {
+  const ta = $("#bkText");
+  copy(ta.value).then(ok => { if (!ok) { ta.focus(); ta.select(); } msg.textContent = ok ? T().copiedMsg : T().selectMsg; });
 });
-$("#bk-dl").addEventListener("click", () => {
+$("#bkDl").addEventListener("click", () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([$("#bk-text").value], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([$("#bkText").value], { type: "application/json" }));
   a.download = "sequence-to-system-progress.json"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
-$("#bk-load").addEventListener("click", () => restore($("#bk-text").value));
-$("#bk-file").addEventListener("change", e => {
-  const f = e.target.files[0]; if (!f) return;
-  f.text().then(t => { $("#bk-text").value = t; restore(t); });
-  e.target.value = "";
-});
-$("#bk-reset").addEventListener("click", () => { $("#bk-reset2").hidden = false; msg.textContent = "This erases every tick and level choice in this browser."; });
-$("#bk-reset2").addEventListener("click", () => { st = blank(); save(); render(false); $("#bk-reset2").hidden = true; msg.textContent = "All progress erased."; });
+$("#bkLoad").addEventListener("click", () => restore($("#bkText").value));
+$("#bkFile").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#bkText").value = t; restore(t); }); e.target.value = ""; });
+$("#bkReset").addEventListener("click", () => { $("#bkReset2").hidden = false; msg.textContent = T().eraseWarn; });
+$("#bkReset2").addEventListener("click", () => { st = blank(); save(); render(false); $("#bkReset2").hidden = true; msg.textContent = T().erased; });
 
 render(true);
 }

@@ -87,6 +87,34 @@ Use the comparison table, then check one row against the official comparison pag
 @sol
 Batch → Google Cloud Batch / Azure Batch; S3 → Cloud Storage / Blob Storage; Lambda → Cloud Run functions / Azure Functions.
 
+@ex
+**In the terminal:** a command fails with §AccessDenied§. Before changing any permission, find out which identity, profile and region your CLI is actually using, and switch to the profile §lab§ for the rest of the session.
+@hint
+§aws configure list§ shows where each setting comes from (environment, config file). §AWS_PROFILE§ selects a named profile for every following command.
+@sol
+~~~bash
+aws configure list                  # profile, credentials source and region in use
+aws configure list-profiles         # all profiles in ~/.aws/config
+export AWS_PROFILE=lab              # use this profile from now on
+aws sso login                       # refresh the SSO session if it expired
+aws sts get-caller-identity --query Arn --output text
+aws configure get region
+~~~
+Very often the "permission problem" is simply the wrong profile or region (the bucket lives in §eu-central-1§, the CLI is pointed at §us-east-1§).
+
+@ex
+**In the terminal:** report the total size of §s3://my-lab-data-2026/project1/§ and list its five largest objects, biggest first.
+@hint
+§aws s3 ls --recursive --summarize§ prints totals at the end. For sorting, §aws s3api list-objects-v2§ accepts a JMESPath §--query§ with §sort_by§ and §reverse§.
+@sol
+~~~bash
+aws s3 ls s3://my-lab-data-2026/project1/ --recursive --human-readable --summarize | tail -n 2
+
+aws s3api list-objects-v2 --bucket my-lab-data-2026 --prefix project1/ \
+  --query "reverse(sort_by(Contents, &Size))[:5].[Key, Size]" --output table
+~~~
+The CLI handles pagination for you here. Sizes from §s3api§ are in bytes.
+
 @project
 Create a free-tier AWS account (or use your institution's), lock it down (MFA, SSO user, 5 USD budget alert), then write §upload.sh§ that syncs a results folder to S3 with a dry run first and prints the total size stored. In the README, estimate the monthly cost of keeping 1 TB of FASTQ in Standard versus Deep Archive, with links to the pricing pages you used.
 
@@ -95,6 +123,9 @@ Create a free-tier AWS account (or use your institution's), lock it down (MFA, S
 @res docs | AWS Budgets | https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html | Set alerts before you spend.
 @res tool | AWS Pricing Calculator | https://calculator.aws/ | Estimate storage, compute and transfer.
 @res docs | Google Cloud: compare AWS and Azure services | https://cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison | Official service mapping across the three clouds.
+@res course | AWS Skill Builder | https://skillbuilder.aws/ | Free official courses; start with "AWS Cloud Practitioner Essentials".
+@res video | Amazon Web Services on YouTube | https://www.youtube.com/@AmazonWebServices | Official tutorials and conference talks; search for S3 and IAM basics.
+@res blog | Last Week in AWS | https://www.lastweekinaws.com/ | Weekly newsletter and blog, especially good on AWS costs and billing surprises.
 
 @check I can explain object storage versus a normal file system
 @check I know the GCP and Azure names for S3, EC2, Batch and Lambda
@@ -102,6 +133,7 @@ Create a free-tier AWS account (or use your institution's), lock it down (MFA, S
 @check I copy and sync data to and from S3 with the CLI, using dry runs
 @check I can estimate storage and transfer costs for a dataset
 @check I never put access keys in code or Git
+@check I check my identity, profile and region from the CLI before debugging permissions
 `,
 
 intermediate: String.raw`
@@ -241,6 +273,37 @@ for page in s3.get_paginator("list_objects_v2").paginate(Bucket="my-lab-data-202
 print(round(total / 1024**3, 1), "GB")
 ~~~
 
+@ex
+**In the terminal:** do a "forgotten resources" sweep. In every region enabled for your account, list instances that are running or stopped and EBS volumes that are not attached to anything.
+@hint
+§aws ec2 describe-regions --query "Regions[].RegionName" --output text§ gives the region names; loop over them and pass §--region§. Unattached volumes have the status §available§.
+@sol
+~~~bash
+for r in $(aws ec2 describe-regions --query "Regions[].RegionName" --output text); do
+  echo "== $r"
+  aws ec2 describe-instances --region "$r" \
+    --filters Name=instance-state-name,Values=running,stopped \
+    --query "Reservations[].Instances[].[InstanceId, InstanceType, State.Name]" --output text
+  aws ec2 describe-volumes --region "$r" --filters Name=status,Values=available \
+    --query "Volumes[].[VolumeId, Size, CreateTime]" --output text
+done
+~~~
+Anything listed is costing money. Stopped instances still pay for their volumes, and unattached volumes pay full price for doing nothing.
+
+@ex
+**In the terminal:** before attaching the read-only policy from exercise 1 to a role, test it with the IAM policy simulator from the CLI: §GetObject§ on a genome file should be allowed, §PutObject§ and §DeleteObject§ denied.
+@hint
+§aws iam simulate-custom-policy§ evaluates a policy document you pass with §file://§, for the actions and resource ARNs you list.
+@sol
+~~~bash
+aws iam simulate-custom-policy \
+  --policy-input-list file://refs-read.json \
+  --action-names s3:GetObject s3:PutObject s3:DeleteObject \
+  --resource-arns arn:aws:s3:::refs-bucket/genomes/hg38.fa \
+  --query "EvaluationResults[].[EvalActionName, EvalDecision]" --output table
+~~~
+Expected: §s3:GetObject allowed§, the other two §implicitDeny§. Testing policies this way is much faster than deploying them and waiting for a job to fail.
+
 @project
 Create a role with a least-privilege S3 policy for one project prefix, launch a tagged EC2 instance with that role, run a small analysis (e.g. FastQC on files pulled from S3, results pushed back with boto3), then terminate it. Add a lifecycle rule archiving raw data after 30 days. Document every command, the policy, and the actual cost from Cost Explorer.
 
@@ -250,6 +313,8 @@ Create a role with a least-privilege S3 policy for one project prefix, launch a 
 @res docs | Boto3 S3 guide | https://boto3.amazonaws.com/v1/documentation/api/latest/guide/s3.html | Uploads, downloads, paginators and presigned URLs.
 @res docs | S3 lifecycle configuration | https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html | Transitions and expirations.
 @res tool | IAM policy simulator | https://policysim.aws.amazon.com/ | Test what a policy allows before using it.
+@res practice | flAWS | http://flaws.cloud/ | A free hands-on game about real S3 and IAM misconfigurations and how attackers use them.
+@res blog | AWS Security Blog | https://aws.amazon.com/blogs/security/ | Official posts on IAM, least privilege and data protection.
 
 @check I write least-privilege policies and know bucket versus object ARNs
 @check I use roles and instance profiles instead of access keys
@@ -258,6 +323,7 @@ Create a role with a least-privilege S3 policy for one project prefix, launch a 
 @check I know when spot instances are a good or bad fit
 @check I read and write S3 from Python with paginated listing
 @check I configured a lifecycle rule and cost allocation tags
+@check I find forgotten instances and volumes across regions with a shell loop
 `,
 
 advanced: String.raw`
@@ -383,6 +449,35 @@ Batch instances in private subnets download data from S3.
 @sol
 Traffic from private subnets to S3 went through a NAT gateway, which charges per GB processed. Add an S3 gateway VPC endpoint (free) to the route tables of the private subnets so S3 traffic bypasses NAT. Also check for container image pulls that could be cached or served from ECR in the same region.
 
+@ex
+**In the terminal:** go through a full, careful Terraform cycle for the results bucket: format, validate, save a plan to a file, apply exactly that plan, list what Terraform now manages, then rename the bucket and read what the new plan says.
+@hint
+§terraform plan -out=tfplan§ saves the plan; §terraform apply tfplan§ applies it without asking again. In a plan, §~§ means update in place and §-/+§ means destroy and re-create.
+@sol
+~~~bash
+terraform fmt && terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan
+terraform state list
+# edit: bucket = "my-lab-results-2026-v2"
+terraform plan
+~~~
+Renaming an S3 bucket is not possible in place, so the plan shows §-/+ ... must be replaced§: the old bucket (and with §force_destroy§, its contents) would be deleted. Reading plans for "replace" and "destroy" lines before every apply is the habit that prevents data loss.
+
+@ex
+**In the terminal:** a Nextflow run on AWS Batch finished with errors. Find which tasks failed and with what exit code, then read the error output of one failed task straight from S3.
+@hint
+§nextflow log§ lists runs; with a run name it lists tasks, §-f§ picks fields and §-F§ filters. Each task's work directory contains §.command.err§ and §.command.log§.
+@sol
+~~~bash
+nextflow log                                           # find the run name, e.g. tiny_curie
+nextflow log tiny_curie -f name,status,exit,workdir -F 'status == "FAILED"'
+aws s3 cp s3://my-lab-nf-work/work/3f/1a2b3c.../.command.err -    # "-" prints to the terminal
+aws batch list-jobs --job-queue nf-spot-queue --job-status FAILED \
+  --query "jobSummaryList[].[jobName, statusReason]" --output table
+~~~
+The Batch §statusReason§ tells you whether the host was reclaimed (spot) or the container exited on its own; §.command.err§ tells you why the tool itself failed.
+
 @project
 With Terraform, create an S3 work bucket (7-day expiry), a results bucket (versioned, private), a Batch compute environment on spot with minimum 0 vCPUs, a job queue and the IAM roles. Run §nf-core/rnaseq -profile test§ on it, then §terraform destroy§. Report total cost from Cost Explorer and draw the architecture in the README. (Using the Seqera Platform's free tier to create the Batch environment is an acceptable shortcut; explain what it created.)
 
@@ -392,6 +487,8 @@ With Terraform, create an S3 work bucket (7-day expiry), a results bucket (versi
 @res docs | Seqera: Fusion file system | https://docs.seqera.io/fusion | How Fusion lets tasks use S3 as a local file system.
 @res docs | AWS Well-Architected: cost optimization pillar | https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/welcome.html | Principles and practices for keeping cloud costs in check.
 @res docs | AWS HealthOmics | https://docs.aws.amazon.com/omics/latest/dev/what-is-healthomics.html | Managed workflows for genomics.
+@res book | Terraform: Up & Running (Yevgeniy Brikman) | https://www.terraformupandrunning.com/ | The standard book on Terraform: state, modules, testing and team workflows.
+@res blog | Seqera blog | https://seqera.io/blog/ | Articles on running Nextflow in the cloud, Fusion, Wave and cost tuning.
 
 @check I ran a Nextflow pipeline on AWS Batch (or another cloud batch service) with an object-store work directory
 @check I handle spot interruptions and memory kills with retries
@@ -399,6 +496,7 @@ With Terraform, create an S3 work bucket (7-day expiry), a results bucket (versi
 @check I can design storage, compute, network and access for a genomics project
 @check I can explain and prevent the common surprise costs (NAT, idle resources, work directories)
 @check I know the managed options and when they save time
+@check I read Terraform plans for replacements and debug failed cloud tasks from the terminal
 `
 }
 });

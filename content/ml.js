@@ -99,6 +99,64 @@ What happens to an estimate that you optimise?
 @sol
 If you pick the model that scores best on the test set, the test score becomes part of training and is optimistically biased. Choose models with a validation set or cross-validation on the training data, and use the test set once at the end.
 
+@ex
+**Terminal first.** Write §train.py§ that trains logistic regression on the penguin features and prints the test accuracy, with the split seed given on the command line (§--seed 42§). Run it for seeds 1 to 10 in a shell loop. How much does the accuracy move between seeds?
+@hint
+§argparse§ with §--seed§ (type int), passed to §train_test_split(..., random_state=args.seed)§. In bash: §for s in $(seq 1 10); do ...; done§.
+@sol
+~~~python
+import argparse
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+p = argparse.ArgumentParser()
+p.add_argument("--seed", type=int, default=42)
+a = p.parse_args()
+
+df = pd.read_csv("penguins.csv").dropna()
+X = df[["bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g"]]
+y = df["species"]
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.25, stratify=y,
+                                      random_state=a.seed)
+model = LogisticRegression(max_iter=1000).fit(Xtr, ytr)
+acc = model.score(Xte, yte)
+print(f"{a.seed}\t{acc:.3f}")
+~~~
+~~~bash
+for s in $(seq 1 10); do python train.py --seed "$s"; done | tee seeds.tsv
+sort -k2,2n seeds.tsv | sed -n '1p;$p'       # lowest and highest accuracy
+~~~
+The spread between the best and worst seed shows how noisy a single split is on a small dataset. Cross-validation, in the next level, averages over this noise.
+
+@ex
+**Terminal first, harder.** Extend §train.py§ to save the fitted model with §joblib§. Then write §predict.py§, run as §python predict.py model.joblib new_penguins.csv > predictions.csv§, which writes one predicted species per row. Count the predicted classes in the shell.
+@hint
+§joblib.dump(model, path)§ and §joblib.load(path)§. Select the same feature columns, in the same order, as in training. §cut -d, -f2 | sort | uniq -c§ counts a CSV column.
+@sol
+~~~python
+# at the end of train.py
+import joblib
+joblib.dump(model, "model.joblib")
+~~~
+~~~python
+# predict.py
+import sys
+import joblib
+import pandas as pd
+
+FEATURES = ["bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g"]
+model = joblib.load(sys.argv[1])
+new = pd.read_csv(sys.argv[2]).dropna(subset=FEATURES)
+new["predicted"] = model.predict(new[FEATURES])
+new[["predicted"]].rename_axis("row").to_csv(sys.stdout)
+~~~
+~~~bash
+python predict.py model.joblib new_penguins.csv > predictions.csv
+tail -n +2 predictions.csv | cut -d, -f2 | sort | uniq -c
+~~~
+A joblib file runs code when loaded (it uses pickle), so load only files you created or trust, and load them with the same scikit-learn version that saved them.
+
 @project
 Use the UCI Breast Cancer Wisconsin (Diagnostic) data (§sklearn.datasets.load_breast_cancer§) to build a benign/malignant classifier. Make a stratified train/test split, compare a dummy baseline, logistic regression and a decision tree, show confusion matrices, and write which error type (false negative or false positive) matters more here and which model you would pick.
 
@@ -107,6 +165,9 @@ Use the UCI Breast Cancer Wisconsin (Diagnostic) data (§sklearn.datasets.load_b
 @res book | Python Data Science Handbook, ch. 5 | https://jakevdp.github.io/PythonDataScienceHandbook/05.00-machine-learning.html | Free; clear introduction to scikit-learn.
 @res course | Machine learning in Python with scikit-learn (Inria MOOC) | https://inria.github.io/scikit-learn-mooc/ | Free course by scikit-learn developers.
 @res video | StatQuest: Machine learning playlist | https://www.youtube.com/playlist?list=PLblh5JKOoLUICTaGLRoHQDuF_7q2GfuJF | Short visual explanations of each concept.
+@res practice | Kaggle Learn: Intro to Machine Learning | https://www.kaggle.com/learn/intro-to-machine-learning | Hands-on exercises in the browser: first models, validation, under- and overfitting.
+@res course | Google Machine Learning Crash Course | https://developers.google.com/machine-learning/crash-course | Free course with videos, interactive visualisations and exercises.
+@res docs | scikit-learn: Model persistence | https://scikit-learn.org/stable/model_persistence.html | Saving and loading models safely, including the security caveats.
 
 @check I state the features, target and problem type for a task
 @check I make stratified, reproducible train/test splits
@@ -114,6 +175,8 @@ Use the UCI Breast Cancer Wisconsin (Diagnostic) data (§sklearn.datasets.load_b
 @check I compute precision and recall from a confusion matrix
 @check I explain overfitting and why the test set stays untouched
 @check I evaluate a regression model with MAE and R²
+@check I run a training script with a seed argument and compare runs in the shell
+@check I save a model and make predictions on new data from the terminal
 `,
 
 intermediate: String.raw`
@@ -230,6 +293,33 @@ Think about chance and about differences between the sets.
 @sol
 (1) Optimistic selection: with many settings and small data, the best CV score is partly luck. (2) The test set differs from training (different batch, site or time), i.e. distribution shift. Check fold-to-fold variance and whether the split mirrors how the model will be used.
 
+@ex
+**Terminal first.** Make §tune.py§ run the random forest grid search and write one TSV line per parameter combination (parameters, mean CV score, SD) to §cv_results.tsv§. Then, from the shell, show the five best combinations and how far apart the best and fifth-best are.
+@hint
+§grid.cv_results_§ is a dictionary; §pd.DataFrame(grid.cv_results_)§ has §params§, §mean_test_score§ and §std_test_score§ columns. Sort in the shell with §sort -t$'\t' -k2,2gr§.
+@sol
+~~~python
+res = pd.DataFrame(grid.cv_results_)[["params", "mean_test_score", "std_test_score"]]
+res.to_csv("cv_results.tsv", sep="\t", index=False, header=False, float_format="%.4f")
+~~~
+~~~bash
+python tune.py
+sort -t$'\t' -k2,2gr cv_results.tsv | head -n 5 | column -t -s$'\t'
+~~~
+If the top five scores differ by less than their standard deviations, the "best" setting is not clearly better; prefer the simplest or fastest of them.
+
+@ex
+**Terminal first, harder.** The grid search takes ten minutes. Find out how many CPU cores the machine has, then time the search with §n_jobs=1§ and §n_jobs=-1§ from the terminal and explain the speed-up you see.
+@hint
+§nproc§ (Linux) or §sysctl -n hw.ncpu§ (macOS) prints the number of cores. Add a §--jobs§ argument to §tune.py§. Prefix a command with §time§ to measure it.
+@sol
+~~~bash
+nproc                                   # e.g. 8
+time python tune.py --jobs 1
+time python tune.py --jobs -1           # -1 means "all cores"
+~~~
+Compare the §real§ (wall-clock) times. The speed-up is less than the number of cores because some work is serial, each worker needs memory and data copied to it, and the computer may count hyper-threads as cores. On a shared server or cluster, never use §-1§: request a number of cores and pass exactly that number.
+
 @project
 Predict tumour type from gene expression with a public TCGA subset (e.g. the "gene expression cancer RNA-Seq" dataset on the UCI repository, 801 samples × 20 531 genes, five tumour types). Build a pipeline with variance filtering, scaling, §SelectKBest§ and logistic regression; tune k and C with §GridSearchCV§ in stratified 5-fold CV; report test balanced accuracy and confusion matrix; list the top genes from a final fit and check two of them in the literature.
 
@@ -238,6 +328,9 @@ Predict tumour type from gene expression with a public TCGA subset (e.g. the "ge
 @res docs | scikit-learn: Pipelines and composite estimators | https://scikit-learn.org/stable/modules/compose.html | Pipeline and ColumnTransformer reference.
 @res book | ISLP chapters 5, 6 and 8 | https://www.statlearning.com/ | Resampling, regularisation and tree methods.
 @res docs | scikit-learn: Permutation feature importance | https://scikit-learn.org/stable/modules/permutation_importance.html | Including the correlated-features caveat.
+@res practice | Kaggle Learn: Intermediate Machine Learning | https://www.kaggle.com/learn/intermediate-machine-learning | Missing values, categorical variables, pipelines, cross-validation and leakage, with exercises.
+@res video | Applied Machine Learning (Andreas Müller, Columbia) | https://www.cs.columbia.edu/~amueller/comsw4995s20/ | Full course with lecture videos and slides by a scikit-learn core developer.
+@res paper | Model evaluation, model selection, and algorithm selection in machine learning (Raschka 2018) | https://arxiv.org/abs/1811.12808 | Free, thorough review of holdout, CV and nested CV.
 
 @check I estimate performance with stratified k-fold cross-validation
 @check All preprocessing and feature selection lives inside a pipeline
@@ -245,6 +338,8 @@ Predict tumour type from gene expression with a public TCGA subset (e.g. the "ge
 @check I encode categorical features with a ColumnTransformer
 @check I tune hyperparameters with CV and touch the test set once
 @check I interpret permutation importance and its limits
+@check I save CV results to a file and rank them in the shell
+@check I time jobs and choose the number of parallel workers deliberately
 `,
 
 advanced: String.raw`
@@ -344,6 +439,44 @@ print(score, perm_scores.mean(), p)
 ~~~
 If the real score is far above the permuted distribution (small p), performance is unlikely to be chance, provided the pipeline itself has no leakage.
 
+@ex
+**Terminal first.** Your training script logs runs to MLflow. Run it for C = 0.01, 0.1, 1 and 10 in one shell loop, then open the MLflow interface. The script runs on a remote server: show how to see the interface in your own browser.
+@hint
+§mlflow ui§ starts the web interface on port 5000 by default. An SSH tunnel (§ssh -L local_port:localhost:remote_port host§) forwards a port from the server to your laptop.
+@sol
+~~~bash
+for c in 0.01 0.1 1 10; do
+  python train.py --C "$c"
+done
+mlflow ui --port 5000          # on the server, in tmux so it keeps running
+~~~
+On your laptop:
+~~~bash
+ssh -N -L 5000:localhost:5000 user@server
+# then open http://localhost:5000 in your browser
+~~~
+§-N§ means "no remote command, only forward ports". The interface stays private: nothing is opened to the internet.
+
+@ex
+**Terminal first, harder.** Prove from the terminal that training is reproducible: run it twice, show that the metrics are identical, and save what someone would need to repeat the run exactly.
+@hint
+Have the script write metrics to a file; compare with §diff§ or §sha256sum§. Record the code version with §git rev-parse HEAD§ and the packages with §pip freeze§.
+@sol
+~~~bash
+python train.py --seed 0 --out run1
+python train.py --seed 0 --out run2
+diff run1/metrics.json run2/metrics.json && echo "identical"
+sha256sum run1/metrics.json run2/metrics.json
+
+mkdir -p run1/env
+git rev-parse HEAD      > run1/env/commit.txt
+git status --porcelain  > run1/env/uncommitted.txt   # should be empty
+pip freeze              > run1/env/requirements.txt
+python --version        > run1/env/python.txt 2>&1
+sha256sum data/train.csv > run1/env/data.sha256
+~~~
+If the two metrics files differ, look for a missing §random_state§ (model, splitter, permutation importance) or for threads changing the order of floating-point sums. A non-empty §uncommitted.txt§ means the commit alone does not describe the code you ran.
+
 @project
 Build a reproducible classifier on a public multi-cohort dataset (for example two GEO breast cancer cohorts with ER status, or the curatedOvarianData / TCGA plus an independent cohort). Use nested, grouped CV on the first cohort, report ROC AUC and average precision with fold variance and a permutation test, calibrate probabilities, choose a threshold, then evaluate once on the second cohort. Log runs with MLflow, save the pipeline, and write a one-page model card including what happens to performance across cohorts.
 
@@ -353,6 +486,8 @@ Build a reproducible classifier on a public multi-cohort dataset (for example tw
 @res article | Ten quick tips for machine learning in computational biology (Chicco 2017) | https://doi.org/10.1186/s13040-017-0155-3 | Practical pitfalls for biological datasets.
 @res article | Leakage and the reproducibility crisis in ML-based science (Kapoor & Narayanan 2023) | https://reproducible.cs.princeton.edu/ | A taxonomy of leakage with case studies.
 @res docs | MLflow tracking quickstart | https://mlflow.org/docs/latest/ml/tracking/quickstart/ | Logging parameters, metrics and models.
+@res book | Interpretable Machine Learning (Christoph Molnar) | https://christophm.github.io/interpretable-ml-book/ | Free online book on feature importance, SHAP and their limits.
+@res docs | imbalanced-learn | https://imbalanced-learn.org/stable/ | Resampling methods that plug into scikit-learn pipelines.
 
 @check I use nested CV when I tune and evaluate on the same data
 @check I split by patient, site or time when rows are not independent
@@ -360,6 +495,8 @@ Build a reproducible classifier on a public multi-cohort dataset (for example tw
 @check I report precision–recall metrics for rare classes
 @check I calibrate probabilities and choose thresholds deliberately
 @check I save the full pipeline with versions and a model card
+@check I run experiment sweeps from the shell and view remote dashboards through an SSH tunnel
+@check I verify that a training run is reproducible from the terminal
 `
 }
 });

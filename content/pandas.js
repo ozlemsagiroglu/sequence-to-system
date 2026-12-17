@@ -104,14 +104,63 @@ Filter first, then §sort_values§, then §head(3)§.
 ~~~
 In the intermediate level you will do this for every condition at once with §groupby§.
 
+@ex
+**Terminal first.** Before loading §samples.tsv§ in Python, check it from the shell: how many data rows does it have, what are the column names, and does every line have the same number of tab-separated fields?
+@hint
+§wc -l§ counts lines (subtract the header). §head -n 1 | tr '\t' '\n'§ lists column names one per line. §awk -F'\t' '{print NF}' | sort | uniq -c§ counts fields per line.
+@sol
+~~~bash
+echo $(( $(wc -l < samples.tsv) - 1 ))          # data rows
+head -n 1 samples.tsv | tr '\t' '\n' | cat -n   # numbered column names
+awk -F'\t' '{print NF}' samples.tsv | sort | uniq -c   # one line = consistent
+~~~
+If the last command prints more than one line, some rows have extra or missing tabs, and §read_csv§ will either fail or shift values into the wrong columns. Then check §df.shape§ in pandas: the row count must match.
+
+@ex
+**Terminal first.** Turn your cleaning steps into a script §clean_samples.py§ that you run from the terminal as §python clean_samples.py samples.tsv clean.tsv --min-reads 2000000§. It should drop rows with no condition, normalise the tissue column, remove samples below the read threshold and print how many rows were kept.
+@hint
+Use §argparse§ with two positional arguments and one option with §type=float§. Put the work in a §main()§ function and call it under §if __name__ == "__main__":§.
+@sol
+~~~python
+import argparse
+import pandas as pd
+
+def main():
+    p = argparse.ArgumentParser(description="Clean a sample sheet.")
+    p.add_argument("infile")
+    p.add_argument("outfile")
+    p.add_argument("--min-reads", type=float, default=0)
+    args = p.parse_args()
+
+    df = pd.read_csv(args.infile, sep="\t")
+    n0 = len(df)
+    df = df.dropna(subset=["condition"])
+    df["tissue"] = df["tissue"].str.strip().str.lower()
+    df = df[df["reads"] >= args.min_reads]
+    df.to_csv(args.outfile, sep="\t", index=False)
+    print(f"kept {len(df)} of {n0} rows")
+
+if __name__ == "__main__":
+    main()
+~~~
+~~~bash
+python clean_samples.py samples.tsv clean.tsv --min-reads 2e6
+python clean_samples.py --help      # argparse writes the help text for you
+head -n 3 clean.tsv
+~~~
+Note that §--min-reads§ becomes §args.min_reads§: argparse replaces dashes with underscores.
+
 @project
 Download the Palmer Penguins data (§https://raw.githubusercontent.com/allisonhorst/palmerpenguins/main/inst/extdata/penguins.csv§). In a notebook or script: report shape and dtypes, count missing values per column, drop rows with no body mass, add §mass_kg§, count penguins per species and island, and save the cleaned table. Write three sentences describing what you found.
 
 @res book | Python for Data Analysis, 3rd ed. (Wes McKinney) | https://wesmckinney.com/book/ | Free online by the creator of pandas; chapters 5–7 match this level.
 @res docs | pandas: 10 minutes to pandas | https://pandas.pydata.org/docs/user_guide/10min.html | Official quick tour.
-@res docs | pandas getting started tutorials | https://pandas.pydata.org/docs/getting_started/intro_tutorials/index.html | Short, illustrated tutorials on reading, selecting and new columns.
 @res course | Data Analysis and Visualization in Python for Ecologists (Data Carpentry) | https://datacarpentry.github.io/python-ecology-lesson/ | Hands-on lesson with real survey data.
 @res book | Python Data Science Handbook, ch. 3 (Jake VanderPlas) | https://jakevdp.github.io/PythonDataScienceHandbook/03.00-introduction-to-pandas.html | Free; clear explanation of indexes.
+@res video | Corey Schafer: pandas tutorials | https://www.youtube.com/playlist?list=PL-osiE80TeTsWmV9i9c58mdDCSskIFdDS | Clear video series from loading data to grouping; watch at your own pace.
+@res practice | Kaggle Learn: Pandas | https://www.kaggle.com/learn/pandas | Short lessons with exercises that run in the browser.
+@res blog | pandas cookbook (Julia Evans) | https://github.com/jvns/pandas-cookbook | Friendly notebooks working through real messy datasets.
+@res tool | pandas cheat sheet (PDF) | https://pandas.pydata.org/Pandas_Cheat_Sheet.pdf | Official two-page summary; keep it next to you.
 
 @check I load TSV and gzipped files with the right separator and missing-value markers
 @check I explain the difference between §loc§ and §iloc§
@@ -119,6 +168,8 @@ Download the Palmer Penguins data (§https://raw.githubusercontent.com/allisonho
 @check I count missing values and decide whether to drop or fill
 @check I clean text columns with §.str§ methods
 @check I save a cleaned table without the index column
+@check I check a file's rows, columns and field counts in the terminal before loading it
+@check I run my own cleaning script from the terminal with command-line arguments
 `,
 
 intermediate: String.raw`
@@ -232,6 +283,49 @@ print(dups)
 ~~~
 Then decide: drop exact duplicates, aggregate them, or fix the source data. Add §validate="many_to_one"§ so the problem cannot return silently.
 
+@ex
+**Terminal first.** Write §summarise.py§ that reads a sample sheet given as an argument and prints a per-condition summary (n, mean reads, median RIN) as TSV to **standard output**, so it can be used in a pipe: §python summarise.py samples.tsv | column -t§.
+@hint
+§df.to_csv(sys.stdout, sep="\t", index=False)§ writes to the terminal instead of a file. Messages for humans should go to §sys.stderr§ so they do not end up in the table.
+@sol
+~~~python
+import sys
+import pandas as pd
+
+def main(path):
+    df = pd.read_csv(path, sep="\t")
+    out = (df.groupby("condition", as_index=False)
+             .agg(n=("sample", "size"),
+                  mean_reads=("reads", "mean"),
+                  median_rin=("rin", "median")))
+    out.to_csv(sys.stdout, sep="\t", index=False, float_format="%.2f")
+    print(f"{len(df)} samples read", file=sys.stderr)
+
+if __name__ == "__main__":
+    main(sys.argv[1])
+~~~
+~~~bash
+python summarise.py samples.tsv | column -t
+python summarise.py samples.tsv > summary.tsv     # the stderr line still shows on screen
+python summarise.py samples.tsv | sort -t$'\t' -k3,3nr | head -n 3
+~~~
+Scripts that read files and write clean TSV to stdout combine with §sort§, §head§, §grep§ and each other, exactly like the Unix tools in the terminal topic.
+
+@ex
+**Terminal first, harder.** Before merging §counts_long.tsv§ (gene_id, sample, count) with §samples.tsv§ (sample, ...), predict the number of rows the merge should produce using only shell tools, then check the prediction in pandas. Also list any sample IDs that appear more than once in §samples.tsv§.
+@hint
+With a many-to-one left join and unique keys, the result has exactly as many rows as the left table. §cut -f1 | sort | uniq -d§ prints values that occur more than once. Remember to skip the header with §tail -n +2§.
+@sol
+~~~bash
+tail -n +2 counts_long.tsv | wc -l                 # expected rows after the merge
+tail -n +2 samples.tsv | cut -f1 | sort | uniq -d  # duplicated sample IDs: should print nothing
+~~~
+~~~python
+merged = counts.merge(meta, on="sample", how="left", validate="many_to_one")
+assert len(merged) == len(counts)
+~~~
+If §uniq -d§ prints IDs, §validate="many_to_one"§ will raise an error, which is what you want: fix the sample sheet before analysing anything.
+
 @project
 Use the GTEx or any public RNA-seq count matrix with sample metadata (for example the §airway§ dataset exported from Bioconductor, or a GEO series matrix). Build a tidy table with one row per gene × sample including metadata; filter low-count genes; compute CPM per sample (§count / library size × 1e6§); summarise median CPM per gene per condition; export both the tidy and summary tables. Write it as one script with method chains and a §main()§ function.
 
@@ -241,6 +335,8 @@ Use the GTEx or any public RNA-seq count matrix with sample metadata (for exampl
 @res docs | pandas: Reshaping and pivot tables | https://pandas.pydata.org/docs/user_guide/reshaping.html | melt, pivot, stack and unstack.
 @res article | Tidy Data (Hadley Wickham, J. Stat. Softw. 2014) | https://www.jstatsoft.org/article/view/v059i10 | The paper behind the long-format idea.
 @res practice | Effective pandas exercises (pandas-exercises) | https://github.com/guipsamora/pandas_exercises | Graded exercises with solutions on real datasets.
+@res blog | Modern pandas (Tom Augspurger) | https://tomaugspurger.net/posts/modern-1-intro/ | Classic blog series on method chaining, indexes and tidy data by a pandas maintainer.
+@res video | Data School (Kevin Markham) | https://www.youtube.com/@dataschool | Short pandas question-and-answer videos; search the channel for groupby, merge and reshape.
 
 @check I summarise groups with named aggregations
 @check I know when to use §transform§ instead of §agg§
@@ -248,6 +344,8 @@ Use the GTEx or any public RNA-seq count matrix with sample metadata (for exampl
 @check I convert between wide and long format in both directions
 @check I use categorical and datetime types where they fit
 @check I write multi-step cleaning as a readable method chain
+@check I write scripts that print TSV to standard output so they work in pipes
+@check I predict merge row counts by checking key uniqueness in the terminal
 `,
 
 advanced: String.raw`
@@ -376,15 +474,42 @@ duckdb.sql("""SELECT sample, sum(count) AS total
 ~~~
 A gzipped text file cannot be split for parallel reading or skipped through by column, so convert it once to Parquet; every later query becomes much faster.
 
+@ex
+**Terminal first.** Convert §big.tsv.gz§ to Parquet with the DuckDB command-line tool (no Python), then print the Parquet file's column names and types, and its row count.
+@hint
+The CLI runs one statement with §duckdb -c "..."§. §COPY (SELECT ...) TO 'file.parquet' (FORMAT parquet)§ writes Parquet; §DESCRIBE§ shows the schema.
+@sol
+~~~bash
+duckdb -c "COPY (SELECT * FROM read_csv('big.tsv.gz', delim='\t', header=true))
+           TO 'big.parquet' (FORMAT parquet)"
+duckdb -c "DESCRIBE SELECT * FROM 'big.parquet'"
+duckdb -c "SELECT count(*) FROM 'big.parquet'"
+ls -lh big.tsv.gz big.parquet           # compare file sizes
+~~~
+Check that the detected types are right (counts as integers, IDs as text). If not, pass §types={'count': 'BIGINT'}§ to §read_csv§.
+
+@ex
+**Terminal first, harder.** §report.py§ takes four minutes. Find out, from the terminal, which functions use the time and how much memory the run needs at its peak, then name the first thing you would change.
+@hint
+§python -m cProfile -s cumtime script.py§ sorts functions by cumulative time. On Linux, §/usr/bin/time -v§ prints "Maximum resident set size" (peak memory in KB); on macOS use §/usr/bin/time -l§.
+@sol
+~~~bash
+python -m cProfile -s cumtime report.py 2>&1 | head -n 25
+/usr/bin/time -v python report.py 2>&1 | grep -E "Maximum resident|Elapsed"
+~~~
+Read the top of the profile: if most time sits under §apply§ or §iterrows§, vectorise that step; if it sits in §read_csv§, read fewer columns (§usecols§), set dtypes, or convert the input to Parquet once. If peak memory is close to the machine's RAM, read in chunks or move the heavy query to DuckDB or Polars.
+
 @project
 Take a large public table (for example the GTEx gene TPM file, several GB, or a gnomAD summary TSV). Convert it once to Parquet; then answer the same three questions (top genes by median, per-tissue counts, a filtered subset) with pandas, Polars and DuckDB. Time each with §time.perf_counter§, report memory with §/usr/bin/time -v§ (Linux) and write a short table comparing them. Add a pandera schema for the cleaned output.
 
 @res docs | pandas: Copy-on-Write | https://pandas.pydata.org/docs/user_guide/copy_on_write.html | Official explanation, migration notes and examples.
-@res docs | pandas: Enhancing performance / scaling to large datasets | https://pandas.pydata.org/docs/user_guide/scale.html | Chunking, dtypes and other engines.
 @res docs | Polars user guide | https://docs.pola.rs/user-guide/ | Expressions, lazy API and streaming.
-@res docs | DuckDB Python API | https://duckdb.org/docs/stable/clients/python/overview | Querying DataFrames and files with SQL.
 @res docs | pandera documentation | https://pandera.readthedocs.io/en/stable/ | DataFrame schemas and checks.
 @res book | Effective Pandas (Matt Harrison) | https://github.com/mattharrison/effective_pandas_book | Book companion repo; method chaining style throughout.
+@res docs | What's new in pandas 3.0 | https://pandas.pydata.org/docs/whatsnew/v3.0.0.html | Release notes: Copy-on-Write, the string dtype and other breaking changes.
+@res blog | Modern Polars (Kevin Heavey) | https://kevinheavey.github.io/modern-polars/ | Free online side-by-side comparison of pandas and Polars code.
+@res docs | DuckDB command-line client | https://duckdb.org/docs/stable/clients/cli/overview | Running SQL on files directly from the terminal.
+@res video | DuckDB on YouTube | https://www.youtube.com/@duckdb | Talks and demos from the DuckDB team.
 
 @check I explain what Copy-on-Write changes and why chained assignment fails
 @check I replace row loops and §apply§ with vectorised operations
@@ -392,6 +517,8 @@ Take a large public table (for example the GTEx gene TPM file, several GB, or a 
 @check I store intermediate tables as Parquet with sensible dtypes
 @check I run the same query in Polars or DuckDB when pandas is too slow
 @check I validate input tables with a schema
+@check I convert and inspect files with the DuckDB CLI without writing Python
+@check I measure run time and peak memory of a script from the terminal
 `
 }
 });

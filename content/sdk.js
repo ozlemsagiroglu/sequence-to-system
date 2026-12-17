@@ -118,13 +118,63 @@ One in the loop code, one in the tool or prompt.
 @sol
 Keep the hard step limit (and stop with a clear message when it is hit), and make the tool result more useful, for example include file sizes so the model does not need to look again, or state in the system prompt that the file list does not change during the task.
 
+@ex
+**Terminal.** Before you hand a task to an agent, make sure you can do it yourself, otherwise you cannot check its answer. Answer "Which sample has the fewest reads?" for §data/*.fastq.gz§ with one shell loop, printing a tab-separated table sorted by read count.
+@hint
+Loop over the files, count lines with §zcat ... | wc -l§, divide by 4 with §$(( ))§, print §name<TAB>count§ with §printf§, then §sort -t$'\t' -k2,2n§.
+@sol
+~~~bash
+for f in data/*.fastq.gz; do
+  n=$(( $(zcat "$f" | wc -l) / 4 ))
+  printf '%s\t%d\n' "$(basename "$f")" "$n"
+done | sort -t$'\t' -k2,2n | head -3
+~~~
+Keep this output: it is the ground truth you compare the agent's answer against. An agent you cannot verify is an agent you cannot trust.
+
+@ex
+**Terminal.** Give your agent script a command-line interface (§python depth_agent.py --max-steps 10 "question"§) and make it append every tool call as one JSON line (§step§, §tool§, §input§) to §agent_log.jsonl§. Then, with §jq§, count calls per tool and find calls that were repeated with identical input (a sign of looping).
+@hint
+Open the log file in append mode and write §json.dumps({...}) + "\n"§ for each §tool_use§ block. For repeats, turn each line into a compact §[tool, input]§ pair and use §sort | uniq -d§.
+@sol
+~~~python
+import argparse, json
+p = argparse.ArgumentParser()
+p.add_argument("question")
+p.add_argument("--max-steps", type=int, default=10)
+a = p.parse_args()
+
+messages = [{"role": "user", "content": a.question}]
+with open("agent_log.jsonl", "a") as log:
+    for step in range(a.max_steps):
+        r = client.messages.create(model="claude-opus-5-5", max_tokens=4000,
+                                   tools=TOOLS, messages=messages)
+        messages.append({"role": "assistant", "content": r.content})
+        if r.stop_reason != "tool_use":
+            break
+        results = []
+        for b in r.content:
+            if b.type == "tool_use":
+                log.write(json.dumps({"step": step, "tool": b.name, "input": b.input}) + "\n")
+                results.append({"type": "tool_result", "tool_use_id": b.id,
+                                "content": run(b.name, b.input)})
+        messages.append({"role": "user", "content": results})
+~~~
+~~~bash
+jq -r '.tool' agent_log.jsonl | sort | uniq -c | sort -nr     # calls per tool
+jq -c '[.tool, .input]' agent_log.jsonl | sort | uniq -d       # repeated identical calls
+~~~
+In a real script, also catch tool errors as in the lesson so one bad call does not crash the run.
+
 @project
 Build §depth_agent.py§: an agent with three read-only tools over a folder of FASTQ and FastQC outputs (list files, count reads, read QC summary). It must answer questions such as "Which samples have under 10 million reads or failed adapter content?", print every tool call, stop after 15 steps, and report total tokens. Write in the README which parts could be a plain workflow instead.
 
-@res article | Building effective agents (Anthropic) | https://www.anthropic.com/engineering/building-effective-agents | Workflows vs agents and the five patterns.
+@res blog | Building effective agents (Anthropic) | https://www.anthropic.com/engineering/building-effective-agents | Workflows vs agents and the five patterns.
 @res docs | Tool use overview | https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview | Defining tools and the request–result loop.
-@res article | Writing effective tools for agents (Anthropic) | https://www.anthropic.com/engineering/writing-tools-for-agents | How to design and test tools.
+@res blog | Writing effective tools for agents (Anthropic) | https://www.anthropic.com/engineering/writing-tools-for-agents | How to design and test tools.
 @res course | Hugging Face Agents Course | https://huggingface.co/learn/agents-course/unit0/introduction | Free, framework-neutral introduction to agents.
+@res video | Tips for building AI agents (Anthropic) | https://www.youtube.com/watch?v=LP5OCa20Zpg | Anthropic engineers on when agents help and how to start small.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Chapter 6 covers agents, tools and planning; the repo has summaries.
+@res blog | Agents (Chip Huyen) | https://huyenchip.com/2025/01/07/agents.html | Long, clear essay on tools, planning and failure modes.
 
 @check I can explain the difference between a workflow and an agent
 @check I can name five workflow patterns with an example of each
@@ -132,6 +182,8 @@ Build §depth_agent.py§: an agent with three read-only tools over a folder of F
 @check My tools have clear descriptions, validated inputs and helpful errors
 @check I start agents with narrow, read-only tools
 @check I print and read every tool call while developing
+@check Before giving a task to an agent, I can do it by hand in the terminal so I can check its answer
+@check I log tool calls as JSON lines and look for loops with jq
 `,
 
 intermediate: String.raw`
@@ -267,6 +319,48 @@ Think about who approves, limits, and what the agent can touch.
 @sol
 Human approval for every §sbatch§ call showing the full script; an allow-list of partitions and maximum resources (CPUs, memory, time); a working directory it cannot leave; a cap on jobs per session; logging of every submitted job ID; and a read-only tool for checking job status so it does not need broader access.
 
+@ex
+**Terminal.** Your MCP server works in the Inspector, but after you add a §print("loaded", len(GENES))§ line for debugging, the client reports that it cannot talk to the server. Why, and how do you fix and re-check it from the terminal?
+@hint
+With the stdio transport, what travels over the server's standard output?
+@sol
+With stdio, the client and server exchange protocol messages over the server's **standard output**; any extra §print§ corrupts that stream. Send diagnostics to standard error instead:
+~~~python
+import sys, logging
+logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+logging.info("loaded %d genes", len(GENES))     # or print(..., file=sys.stderr)
+~~~
+~~~bash
+mcp dev server.py                               # test again in the Inspector
+claude mcp add genes -- python server.py        # register with Claude Code (one example client)
+claude mcp list                                 # list configured servers and their status
+~~~
+The same stdout/stderr discipline you use for command-line tools is a hard requirement here.
+
+@ex
+**Terminal.** Your approval prompt uses §input()§. A colleague runs the agent from a cron job (§python agent.py "..." < /dev/null§) and it crashes with §EOFError§ the first time a risky tool is requested. Make approvals safe when no human is at the terminal, and allow pre-approved tools from the command line (§--approve submit_job§).
+@hint
+§sys.stdin.isatty()§ tells you whether a person is typing. Deny by default; the safe failure is "action declined", not "action run".
+@sol
+~~~python
+import argparse, sys
+p = argparse.ArgumentParser()
+p.add_argument("question")
+p.add_argument("--approve", action="append", default=[],
+               help="tool names approved in advance (repeatable)")
+args = p.parse_args()
+
+def approved(block):
+    if block.name not in RISKY or block.name in args.approve:
+        return True
+    if not sys.stdin.isatty():                   # nobody there to ask
+        print(f"denied {block.name}: no interactive terminal", file=sys.stderr)
+        return False
+    print(f"Agent wants to run {block.name} with {block.input}", file=sys.stderr)
+    return input("Approve? [y/N] ").strip().lower() == "y"
+~~~
+Return the "user declined" tool result when §approved§ is false, as in the lesson. Pre-approval should be explicit, per tool and visible in the command, so the cron line itself documents what may happen unattended.
+
 @project
 Package your lab tools as an MCP server: sample-sheet lookup, read counts, QC summaries and a §submit_job§ tool that only writes a job script and asks for approval before running it. Use it from an MCP client and from your own tool-runner script, and document in the README every tool, its permissions and its guardrails.
 
@@ -275,6 +369,9 @@ Package your lab tools as an MCP server: sample-sheet lookup, read counts, QC su
 @res docs | Anthropic SDK for Python | https://github.com/anthropics/anthropic-sdk-python | Tool runner and helpers; see the README and examples.
 @res docs | Strict tool use | https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use | Guaranteed schema-valid tool arguments.
 @res course | Anthropic: Introduction to MCP | https://anthropic.skilljar.com/introduction-to-model-context-protocol | Free course with a Python server walkthrough.
+@res tool | MCP Inspector | https://github.com/modelcontextprotocol/inspector | Test and debug MCP servers interactively.
+@res video | Building Agents with Model Context Protocol (Anthropic workshop) | https://www.youtube.com/watch?v=kQmXtrmQ5Zg | Full workshop on MCP concepts, servers and clients.
+@res blog | LLM Powered Autonomous Agents (Lilian Weng) | https://lilianweng.github.io/posts/2023-06-23-agent/ | Planning, memory and tool use, with references to the research.
 
 @check I can use a tool runner and write good docstrings for generated schemas
 @check I built and tested an MCP server and connected it to a client
@@ -282,6 +379,8 @@ Package your lab tools as an MCP server: sample-sheet lookup, read counts, QC su
 @check I keep task state in code or files rather than relying on the model's memory
 @check I add guardrails at input, tool, permission, output and budget level
 @check I only install MCP servers I trust and know what they can do
+@check I run and debug MCP servers from the terminal and keep stdout clean for stdio servers
+@check My approval prompts deny by default when no human is at the terminal
 `,
 
 advanced: String.raw`
@@ -365,14 +464,48 @@ Imagine the run failed silently. What would you need to replay it?
 @sol
 Run id, timestamps, model and settings, system prompt version, tool definitions version, every message and tool call with inputs and (truncated) outputs, errors, approvals and their outcomes, token usage and cost per step, final answer and any user feedback.
 
+@ex
+**Terminal.** Run your auditor agent in a container so that it can read the pipeline but not change it, runs as your user rather than root, and gets the API key without the key appearing in the command, the image or your shell history.
+@hint
+§docker run§ options: §-v host:container:ro§ for a read-only mount, §-u "$(id -u):$(id -g)"§, §--read-only§ with a §--tmpfs /tmp§, and §-e VAR§ with no value, which copies §VAR§ from your current environment.
+@sol
+~~~bash
+docker run --rm \
+  --read-only --tmpfs /tmp \
+  -u "$(id -u):$(id -g)" \
+  -e ANTHROPIC_API_KEY \
+  -v "$PWD/my-pipeline:/work:ro" \
+  -v "$PWD/reports:/reports" \
+  -w /work \
+  auditor:latest python /app/audit.py --out /reports/audit.md
+~~~
+Only §reports/§ is writable. The agent still needs network access to reach the API; limiting it to that one host needs a firewall or proxy rule, which is the next step for anything that reads untrusted content.
+
+@ex
+**Terminal.** Your tracing writes one JSON line per model call to §traces.jsonl§: §{"run_id": "...", "step": 3, "in": 5120, "out": 410, "tool": "Grep"}§. With §jq§, produce per run: number of steps, total input and output tokens, and cost in dollars at $4 / $20 per million input / output tokens, most expensive run first.
+@hint
+§jq -s 'group_by(.run_id) | map({...})'§, then add a cost field and §sort_by(-.usd)§.
+@sol
+~~~bash
+jq -s 'group_by(.run_id)
+       | map({run: .[0].run_id, steps: length,
+              in: (map(.in) | add), out: (map(.out) | add)})
+       | map(. + {usd: (((.in * 4) + (.out * 20)) / 1e6)})
+       | sort_by(-.usd)' traces.jsonl
+~~~
+Run it after each change to prompts, tools or model. A run that suddenly takes twice the steps is usually a tool returning too much text or an error message that does not help the agent recover.
+
 @project
 Build a "pipeline auditor" agent with the Claude Agent SDK (or a harness of your choice): read-only by default, a checklist of reproducibility problems (unpinned containers, missing §publishDir§ modes, hard-coded paths, missing test profile), sub-agents for large repositories, a report in Markdown, full tracing, and a task suite of three repositories with known issues. Report precision and recall of found issues and the cost per audit.
 
 @res docs | Claude Agent SDK overview | https://code.claude.com/docs/en/agent-sdk/overview | Built-in tools, permissions, hooks, sessions and sub-agents.
-@res article | Effective context engineering for AI agents (Anthropic) | https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | Keeping long-running agents focused.
-@res article | How we built our multi-agent research system (Anthropic) | https://www.anthropic.com/engineering/multi-agent-research-system | Real lessons on when multi-agent pays off.
+@res blog | Effective context engineering for AI agents (Anthropic) | https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | Keeping long-running agents focused.
+@res blog | How we built our multi-agent research system (Anthropic) | https://www.anthropic.com/engineering/multi-agent-research-system | Real lessons on when multi-agent pays off.
 @res docs | LangGraph | https://langchain-ai.github.io/langgraph/ | Graph-based agent framework, useful for comparison.
 @res docs | OpenTelemetry for Python | https://opentelemetry.io/docs/languages/python/ | Standard tracing for model and tool calls.
+@res video | How we build effective agents (Barry Zhang, Anthropic) | https://www.youtube.com/watch?v=D7_ipDqhtwk | Talk on keeping agents simple and thinking like the agent.
+@res paper | ReAct: reasoning and acting in language models (Yao et al., 2022) | https://arxiv.org/abs/2210.03629 | The paper behind the think, act, observe loop.
+@res book | AI Engineering (Chip Huyen, 2025) | https://github.com/chiphuyen/aie-book | Agent evaluation, failure modes and production concerns.
 
 @check I can explain what an agent harness adds beyond the basic loop
 @check I built an agent on the Claude Agent SDK or a similar harness with restricted tools
@@ -380,6 +513,8 @@ Build a "pipeline auditor" agent with the Claude Agent SDK (or a harness of your
 @check I can argue for or against multi-agent designs with measurements
 @check My deployed agents run sandboxed, with injected secrets, budgets and approvals
 @check Every agent run is traced well enough to debug it later
+@check I run agents in a container with read-only mounts, a non-root user and the key passed from the environment
+@check I compute steps, tokens and cost per run from trace files with jq
 `
 }
 });

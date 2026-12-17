@@ -134,6 +134,29 @@ Run §ruff check§ on your Python project. Pick three different rule codes it re
 @sol
 Typical examples: §F401§ unused import (delete it); §F841§ local variable assigned but never used (often a typo or dead code); §E711§ comparison to §None§ with §==§ (use §is None§). Use §ruff rule <code>§ for the official explanation.
 
+@ex
+In the terminal: run only §test_gc_empty§, then run the whole suite quietly and stop at the first failure, then after a fix rerun **only** the tests that failed last time. Finally, see the output of a §print()§ inside a test.
+@hint
+A single test is addressed as §file::function§. Look for §-q§, §-x§, §--lf§ (last failed) and §-s§ in §pytest --help§.
+@sol
+~~~bash
+pytest test_seqtools.py::test_gc_empty
+pytest -q -x
+pytest --lf          # only the tests that failed in the previous run
+pytest -s -k empty   # -s shows print output instead of capturing it
+~~~
+
+@ex
+Before committing, run ruff only on the Python files you changed, using Git to list them.
+@hint
+§git diff --name-only§ lists changed files; a pathspec like §'*.py'§ filters them; §xargs§ passes the list as arguments.
+@sol
+~~~bash
+git diff --name-only -- '*.py' | xargs ruff check
+git diff --name-only -- '*.py' | xargs ruff format --diff   # show, do not change
+~~~
+If no Python file changed, §xargs§ still runs ruff once with no file names; add §-r§ (GNU xargs) to skip that.
+
 @project
 Add a §tests/§ folder to your seqtools project with at least 12 tests covering every function, including edge cases and expected errors. Format the code with §ruff format§, fix all §ruff check§ findings, and add a "Running tests" section to the README.
 
@@ -142,6 +165,9 @@ Add a §tests/§ folder to your seqtools project with at least 12 tests covering
 @res docs | Ruff | https://docs.astral.sh/ruff/ | Formatter and linter; see the rules list.
 @res book | Research Software Engineering with Python | https://third-bit.com/py-rse/ | Free book; chapters on testing and code style.
 @res docs | The Turing Way: code testing | https://book.the-turing-way.org/reproducible-research/testing | Why and how to test research code.
+@res video | Getting Started Testing (Ned Batchelder, PyCon) | https://www.youtube.com/watch?v=FxSsnHeWQBY | Clear introduction to why and how to test Python code.
+@res blog | Getting Started Testing: the text version | https://nedbatchelder.com/text/test0.html | The same talk as an article, easy to re-read.
+@res blog | Effective Python Testing With pytest (Real Python) | https://realpython.com/pytest-python-testing/ | Practical tour of pytest features.
 
 @check I write tests with assert and run them with pytest
 @check I test edge cases, not only typical input
@@ -149,6 +175,8 @@ Add a §tests/§ folder to your seqtools project with at least 12 tests covering
 @check I compare floats with pytest.approx
 @check I write a failing test before fixing a bug
 @check My code is formatted with ruff format and passes ruff check
+@check I run a single test, or only the last failures, from the terminal
+@check I lint just the files I changed, using git and xargs
 `,
 
 intermediate: String.raw`
@@ -323,6 +351,30 @@ def test_gzip(tmp_path):
     assert next(read_fasta(str(p))).seq == "AAA"
 ~~~
 
+@ex
+From the terminal, produce an HTML coverage report that also measures **branches** (both sides of every §if§), and open it.
+@hint
+pytest-cov has §--cov-branch§ and §--cov-report=html§; the report lands in §htmlcov/§.
+@sol
+~~~bash
+pytest --cov=seqtools --cov-branch --cov-report=term-missing --cov-report=html
+xdg-open htmlcov/index.html      # macOS: open htmlcov/index.html
+explorer.exe "$(wslpath -w htmlcov/index.html)"   # WSL on Windows
+~~~
+Branch coverage shows partial lines: an §if§ whose §else§ path never ran. Add §htmlcov/§ and §.coverage§ to §.gitignore§.
+
+@ex
+Your suite has grown to 300 tests and feels slow. In the terminal, find the five slowest tests and then run the suite on all CPU cores.
+@hint
+pytest has §--durations=N§. The pytest-xdist plugin adds §-n§.
+@sol
+~~~bash
+pytest --durations=5 -q
+pip install pytest-xdist
+pytest -n auto -q
+~~~
+Parallel runs only work if tests are independent: each must use its own §tmp_path§ and never write to shared files.
+
 @project
 Bring seqtools to at least 90 % coverage with meaningful asserts: fixtures in §conftest.py§, parametrized edge cases, CLI tests with §capsys§ and §tmp_path§, and a type-checked §src/§ (mypy or pyright with no errors). Put the pytest, ruff and mypy settings in §pyproject.toml§ so one command runs each. Next step: run them automatically in CI (CI/CD topic).
 
@@ -331,6 +383,8 @@ Bring seqtools to at least 90 % coverage with meaningful asserts: fixtures in §
 @res docs | pytest-cov | https://pytest-cov.readthedocs.io/en/latest/ | Coverage reports from pytest.
 @res docs | mypy: getting started | https://mypy.readthedocs.io/en/stable/getting_started.html | Type checking step by step.
 @res book | Python Testing with pytest, 2nd ed. (Brian Okken) | https://pragprog.com/titles/bopytest2/python-testing-with-pytest-second-edition/ | The practical pytest book.
+@res docs | pytest-xdist | https://pytest-xdist.readthedocs.io/en/stable/ | Run tests in parallel across CPU cores.
+@res blog | Test & Code podcast archive (Brian Okken) | https://testandcode.com/ | Short episodes on testing practice; good for commutes.
 
 @check I use parametrize for many input cases
 @check I create test inputs with fixtures and tmp_path
@@ -338,6 +392,8 @@ Bring seqtools to at least 90 % coverage with meaningful asserts: fixtures in §
 @check I read a coverage report and add tests for untested branches
 @check I add type hints and fix what mypy or pyright reports
 @check My test configuration lives in pyproject.toml
+@check I produce branch coverage reports from the terminal
+@check I find slow tests with §--durations§ and run the suite in parallel
 `,
 
 advanced: String.raw`
@@ -443,6 +499,44 @@ Markers and separate CI jobs.
 @sol
 Mark them §@pytest.mark.slow§ (register the marker in §pyproject.toml§), run §pytest -m "not slow"§ locally and on every push, and run the full suite nightly or before merging to main. Also check whether a smaller fixture dataset makes them fast enough.
 
+@ex
+A test that passed at tag §v0.2.0§ fails now, 40 commits later. Use Git and pytest from the terminal to find the exact commit that broke it, without checking commits by hand.
+@hint
+§git bisect§ does a binary search over history. §git bisect run CMD§ uses the command's exit code: 0 means good, non-zero means bad.
+@sol
+~~~bash
+git bisect start
+git bisect bad                 # the current commit is broken
+git bisect good v0.2.0         # this tag was fine
+git bisect run pytest -q -x tests/test_fasta.py::test_read_fasta_multiline
+# ... "abc1234 is the first bad commit"
+git bisect reset               # go back to where you started
+~~~
+About six test runs are enough to search 40 commits (2⁶ = 64).
+
+@ex
+Make ruff run automatically on every §git commit§, so unformatted code never gets committed. Set it up from the terminal.
+@hint
+The pre-commit tool reads §.pre-commit-config.yaml§ and installs a Git hook. §pre-commit autoupdate§ fills in the latest versions.
+@sol
+~~~yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0          # placeholder; autoupdate sets the newest tag
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+~~~
+~~~bash
+pip install pre-commit
+pre-commit autoupdate
+pre-commit install            # adds the hook to .git/hooks
+pre-commit run --all-files    # check the whole repository once
+~~~
+From now on a commit with lint errors is stopped and the fixes are applied; review them, §git add§ again and commit.
+
 @project
 Add an end-to-end test that runs your whole tool or small pipeline on a tiny dataset and compares to golden files; add Hypothesis properties for every pure function; validate inputs with pandera or pydantic; mock any network access. Document the test strategy (what is tested at each level and why) in §TESTING.md§.
 
@@ -452,6 +546,8 @@ Add an end-to-end test that runs your whole tool or small pipeline on a tiny dat
 @res docs | pytest: monkeypatch | https://docs.pytest.org/en/stable/how-to/monkeypatch.html | Safely patch functions and environment variables.
 @res paper | Ten simple rules for making research software more robust (PLOS Comp Biol, 2017) | https://doi.org/10.1371/journal.pcbi.1005412 | Short, practical and still current.
 @res docs | Google Engineering Practices: code review | https://google.github.io/eng-practices/review/ | How to review and be reviewed.
+@res tool | pre-commit | https://pre-commit.com/ | Git hooks that run linters and formatters before each commit.
+@res blog | What is property-based testing? (Hypothesis) | https://hypothesis.works/articles/what-is-property-based-testing/ | Short article by the Hypothesis authors.
 
 @check I structure tests as unit, integration and end-to-end
 @check I use golden-file tests for outputs and review their diffs
@@ -460,6 +556,8 @@ Add an end-to-end test that runs your whole tool or small pipeline on a tiny dat
 @check I mock external services but keep real integration tests
 @check I separate slow tests with markers
 @check I review code with a checklist and refactor in small, tested steps
+@check I find the commit that broke a test with §git bisect run§
+@check pre-commit runs my formatters and linters before every commit
 `
 }
 });

@@ -97,6 +97,49 @@ What does a non-significant result tell you with a tiny sample?
 @sol
 Absence of evidence is not evidence of absence. With n = 4 the test has low power; a sizeable effect could easily give p = 0.08. Report the estimated difference with its confidence interval, which will be wide and include both zero and large effects.
 
+@ex
+**Terminal first.** Without Python, compute n, mean and sample standard deviation of Gentoo body mass from §penguins.csv§ (columns: species, island, bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g, sex, year; missing values are §NA§). Then check the numbers with pandas.
+@hint
+In awk, keep running totals of x and x². The sample SD is sqrt((Σx² − (Σx)²/n) / (n − 1)).
+@sol
+~~~bash
+awk -F, '$1 == "Gentoo" && $6 != "NA" { n++; s += $6; ss += $6 * $6 }
+         END { m = s / n; sd = sqrt((ss - s * s / n) / (n - 1));
+               printf "n=%d mean=%.1f sd=%.1f\n", n, m, sd }' penguins.csv
+python -c 'import pandas as pd
+x = pd.read_csv("penguins.csv").query("species == \"Gentoo\"")["body_mass_g"].dropna()
+print(len(x), round(x.mean(), 1), round(x.std(), 1))'
+~~~
+Both should agree. For large values this one-pass formula can lose precision; pandas uses a more stable method, which is one reason to prefer it for real work.
+
+@ex
+**Terminal first, harder.** Write §compare.py§ that you run as §python compare.py penguins.csv species body_mass_g Adelie Chinstrap§ and that prints one line: both means, the difference, Welch's t, p and the group sizes. Run it for two different pairs from the shell.
+@hint
+§sys.argv§ or §argparse§ for the five arguments; §stats.ttest_ind(..., equal_var=False)§; format with an f-string.
+@sol
+~~~python
+import argparse
+import pandas as pd
+from scipy import stats
+
+p = argparse.ArgumentParser(description="Welch t-test between two groups.")
+for name in ["csv", "group_col", "value_col", "a", "b"]:
+    p.add_argument(name)
+a = p.parse_args()
+
+df = pd.read_csv(a.csv).dropna(subset=[a.value_col])
+x = df.loc[df[a.group_col] == a.a, a.value_col]
+y = df.loc[df[a.group_col] == a.b, a.value_col]
+r = stats.ttest_ind(x, y, equal_var=False)
+print(f"{a.a} {x.mean():.1f} vs {a.b} {y.mean():.1f}: diff {x.mean() - y.mean():.1f}, "
+      f"t = {r.statistic:.2f}, p = {r.pvalue:.3g}, n = {len(x)} and {len(y)}")
+~~~
+~~~bash
+python compare.py penguins.csv species body_mass_g Adelie Chinstrap
+python compare.py penguins.csv species body_mass_g Adelie Gentoo
+~~~
+A reusable script like this means your report sentences come from code, not from copying numbers by hand.
+
 @project
 Using the Palmer Penguins data, write a short notebook "Do species differ in body mass?" with: plots per species, descriptive statistics table, an appropriate test for each pair of species (state why you chose it), effect sizes as differences in grams with 95 % CIs, and a plain-language conclusion of five sentences.
 
@@ -105,6 +148,9 @@ Using the Palmer Penguins data, write a short notebook "Do species differ in bod
 @res docs | SciPy statistics tutorial | https://docs.scipy.org/doc/scipy/tutorial/stats.html | Distributions and tests in §scipy.stats§.
 @res book | Modern Statistics for Modern Biology (Holmes & Huber) | https://www.huber.embl.de/msmb/ | Free; biology-focused, chapters 1–2 for this level.
 @res article | Statistical tests, P values, confidence intervals and power: a guide to misinterpretations (Greenland et al. 2016) | https://doi.org/10.1007/s10654-016-0149-3 | 25 common misreadings of p-values and CIs.
+@res video | StatQuest: Statistics Fundamentals | https://www.youtube.com/playlist?list=PLblh5JKOoLUK0FLuzwntyYI10UQFUhsY9 | Short, visual videos on distributions, p-values and confidence intervals.
+@res course | Khan Academy: Statistics and probability | https://www.khanacademy.org/math/statistics-probability | Free course with videos and practice questions for each idea.
+@res book | Statistics Done Wrong (Alex Reinhart) | https://www.statisticsdonewrong.com/ | Free online; short chapters on the most common mistakes in published research.
 
 @check I pick mean/SD or median/IQR based on the data's shape
 @check I explain standard error and why it shrinks with n
@@ -112,6 +158,8 @@ Using the Palmer Penguins data, write a short notebook "Do species differ in bod
 @check I explain what a p-value is and two things it is not
 @check I choose between Welch's t-test, Mann–Whitney and paired tests
 @check I recognise pseudoreplication in an experimental design
+@check I compute quick summary statistics in the terminal and cross-check them
+@check I run a reusable test script from the shell that prints a report sentence
 `,
 
 intermediate: String.raw`
@@ -215,6 +263,61 @@ Fit §body_mass_g ~ flipper_length_mm * C(species)§. What does the interaction 
 @sol
 Whether the slope of body mass on flipper length differs between species. A clearly non-zero §flipper_length_mm:C(species)[T.Gentoo]§ coefficient means the Gentoo slope differs from the reference species (Adelie).
 
+@ex
+**Terminal first.** Write §bh.py§ that reads a tab-separated results file with a §pvalue§ column, adds a §padj§ column (Benjamini–Hochberg) and writes the table to standard output. Then, in the shell, count the genes with §padj < 0.05§.
+@hint
+§multipletests(p, method="fdr_bh")[1]§ returns adjusted p-values. Rows with a missing p-value must be skipped in the correction but kept in the table. In awk, the new column is the last field, §$NF§.
+@sol
+~~~python
+import sys
+import pandas as pd
+from statsmodels.stats.multitest import multipletests
+
+df = pd.read_csv(sys.argv[1], sep="\t")
+ok = df["pvalue"].notna()
+df["padj"] = float("nan")
+df.loc[ok, "padj"] = multipletests(df.loc[ok, "pvalue"], method="fdr_bh")[1]
+df.to_csv(sys.stdout, sep="\t", index=False)
+~~~
+~~~bash
+python bh.py results.tsv > results_adj.tsv
+awk -F'\t' 'NR > 1 && $NF != "" && $NF < 0.05' results_adj.tsv | wc -l
+~~~
+Missing values are written as empty fields, hence the §$NF != ""§ test; without it awk treats an empty field as 0 and counts it as significant.
+
+@ex
+**Terminal first, harder.** Write §sim_power.py§ that simulates two normal groups with effect size d and n per group, runs Welch's t-test many times and prints §n, d, power§ as one tab-separated line. Run it for n = 5, 10, 20, 40 and 80 in one shell loop, saving to §power.tsv§, and compare with §TTestIndPower§.
+@hint
+Use §np.random.default_rng(seed)§; group b has mean d and SD 1. Power is the share of simulations with p < 0.05. Redirect the whole loop: §for ... done > power.tsv§.
+@sol
+~~~python
+import argparse
+import numpy as np
+from scipy import stats
+
+p = argparse.ArgumentParser()
+p.add_argument("--n", type=int, required=True)
+p.add_argument("--d", type=float, default=0.5)
+p.add_argument("--reps", type=int, default=2000)
+p.add_argument("--seed", type=int, default=1)
+a = p.parse_args()
+
+rng = np.random.default_rng(a.seed)
+x = rng.normal(0, 1, size=(a.reps, a.n))
+y = rng.normal(a.d, 1, size=(a.reps, a.n))
+pvals = stats.ttest_ind(x, y, axis=1, equal_var=False).pvalue
+print(f"{a.n}\t{a.d}\t{(pvals < 0.05).mean():.3f}")
+~~~
+~~~bash
+for n in 5 10 20 40 80; do
+  python sim_power.py --n "$n" --d 0.5
+done > power.tsv
+cat power.tsv
+python -c 'from statsmodels.stats.power import TTestIndPower
+for n in [5, 10, 20, 40, 80]: print(n, round(TTestIndPower().power(0.5, n, 0.05), 3))'
+~~~
+The simulated and analytic powers should agree within a percentage point or two (Welch's test is very slightly less powerful than the pooled t-test the formula assumes). Simulation is how you get power for designs that have no formula.
+
 @project
 Take a public gene-level differential expression results table (or compute t-tests per gene on a small GEO expression matrix with two groups). Produce: a p-value histogram (and explain its shape), BH-adjusted p-values with §multipletests§, a count of discoveries at FDR 5 % and 10 %, and a volcano plot. Then fit a regression of one gene's expression on condition plus a batch or sex covariate and discuss how the estimate changes.
 
@@ -224,6 +327,8 @@ Take a public gene-level differential expression results table (or compute t-tes
 @res article | Controlling the false discovery rate (Benjamini & Hochberg 1995) | https://doi.org/10.1111/j.2517-6161.1995.tb02031.x | The original BH paper.
 @res article | How to interpret a p-value histogram (David Robinson) | http://varianceexplained.org/statistics/interpreting-pvalue-histogram/ | Short, practical diagnostic.
 @res docs | SciPy: Resampling and Monte Carlo methods | https://docs.scipy.org/doc/scipy/tutorial/stats/resampling.html | bootstrap and permutation_test in depth.
+@res video | Crash Course Statistics | https://www.youtube.com/playlist?list=PL8dPuuaLjXtNM_Y-bUAhblSAdWRnmBUcr | 44 short episodes; the ones on p-values, power and regression fit this level.
+@res book | Improving Your Statistical Inferences (Daniël Lakens) | https://lakens.github.io/statistical_inferences/ | Free online book on effect sizes, power, error rates and sample size planning.
 
 @check I report effect sizes with confidence intervals, not only p-values
 @check I estimate sample size with a power calculation
@@ -231,6 +336,8 @@ Take a public gene-level differential expression results table (or compute t-tes
 @check I fit regression models with formulas, including categorical predictors
 @check I check residual plots before trusting a model
 @check I use bootstrap or permutation tests when assumptions fail
+@check I add adjusted p-values with a script and count hits in the shell
+@check I estimate power by simulation and run parameter sweeps with a shell loop
 `,
 
 advanced: String.raw`
@@ -309,6 +416,39 @@ mm = smf.mixedlm("weight ~ C(treatment) * C(time)", data=d,
 ~~~
 A random intercept per mouse accounts for correlated measurements; the interaction tests whether the treatment effect changes over time.
 
+@ex
+**Terminal first.** Your PyDESeq2 script §run_deseq.py§ takes 40 minutes on a server. Start it so it keeps running after you close the terminal, keep all output in a log file, check progress, and find out whether it finished successfully.
+@hint
+§nohup command > log 2>&1 &§ detaches it and captures both output streams; §tail -f§ follows the log; §$?§ holds the exit status of the last command. (tmux, from the terminal topic, is the other good option.)
+@sol
+~~~bash
+nohup python run_deseq.py > deseq.log 2>&1 &
+echo $! > deseq.pid           # remember the process ID
+tail -f deseq.log             # Ctrl+C stops following, not the job
+ps -p "$(cat deseq.pid)"      # still running?
+~~~
+To record success or failure, wrap the command so the exit code ends up in the log:
+~~~bash
+nohup sh -c 'python run_deseq.py; echo "exit code $?"' > deseq.log 2>&1 &
+~~~
+An exit code of 0 means success. On a shared cluster, submit long jobs through the scheduler instead (see the HPC topic).
+
+@ex
+**Terminal first, harder.** §events.tsv§ has one row per page view: §user_id, arm, converted§ (0/1); users were randomised, and a user can appear many times. From the shell, reduce it to one row per user (converted if any view converted), count users and conversions per arm, then run a two-proportion test on those counts.
+@hint
+Analyse at the unit of randomisation: the user. In awk, keep the maximum of §converted§ per user, then count per arm. Pass the four numbers to §proportions_ztest§ with §python -c§.
+@sol
+~~~bash
+awk -F'\t' 'NR > 1 { key = $1 "\t" $2; if ($3 > best[key]) best[key] = $3; seen[key] = 1 }
+            END { for (k in seen) { split(k, f, "\t"); n[f[2]]++; c[f[2]] += best[k] }
+                  for (a in n) print a, n[a], c[a] }' events.tsv | sort
+# e.g. A 10000 532
+#      B 10000 610
+python -c 'from statsmodels.stats.proportion import proportions_ztest
+print(proportions_ztest([532, 610], [10000, 10000]))'
+~~~
+Counting page views instead of users would treat repeated views by the same person as independent, shrinking the p-value without any real extra evidence.
+
 @project
 Reanalyse a public RNA-seq dataset with a batch or paired design (e.g. the §airway§ dataset: four cell lines, treated vs untreated). Fit DESeq2 (R) or PyDESeq2 (Python) with and without the cell-line term in the design formula, compare the numbers of genes at FDR 5 %, and explain the difference. Add a one-page "methods" section describing the model as you would in a paper.
 
@@ -318,6 +458,8 @@ Reanalyse a public RNA-seq dataset with a batch or paired design (e.g. the §air
 @res docs | DESeq2 vignette | https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html | Design formulas, shrinkage and interpretation.
 @res book | Causal Inference: The Mixtape (Scott Cunningham) | https://mixtape.scunning.com/ | Free online; DAGs and confounding.
 @res book | Trustworthy Online Controlled Experiments (Kohavi, Tang & Xu) | https://experimentguide.com/ | The reference for A/B testing in industry.
+@res video | Statistical Rethinking lectures (Richard McElreath) | https://www.youtube.com/@rmcelreath | Full lecture series on modelling, causal diagrams and multilevel models.
+@res blog | How Not To Run an A/B Test (Evan Miller) | https://www.evanmiller.org/how-not-to-run-an-ab-test.html | Short, classic explanation of the peeking problem.
 
 @check I choose OLS, logistic, Poisson or negative binomial models by outcome type
 @check I use offsets for counts with unequal exposure
@@ -325,6 +467,8 @@ Reanalyse a public RNA-seq dataset with a batch or paired design (e.g. the §air
 @check I plan A/B tests up front and avoid peeking
 @check I explain confounders and colliders with a simple DAG
 @check I write a DESeq2 or limma design formula and explain each term
+@check I run long analyses in the background with logs and check their exit status
+@check I aggregate raw event logs to the unit of randomisation before testing
 `
 }
 });

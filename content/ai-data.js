@@ -116,6 +116,39 @@ df.loc[df.index[test_idx], "split"] = "test"
 assert not set(df.loc[df.split == "train", "patient_id"]) & set(df.loc[df.split == "test", "patient_id"])
 ~~~
 
+@ex
+**In the terminal:** check your saved split for leakage and balance without opening Python: rows and patients per split, the share of §passed_qc§ in each, and any patient that appears in more than one split.
+@hint
+The DuckDB CLI reads Parquet directly. §count(DISTINCT split) > 1§ per patient finds leaks. Cast a boolean to an integer to average it.
+@sol
+~~~bash
+duckdb <<'SQL'
+SELECT split, count(*) AS rows, count(DISTINCT patient_id) AS patients,
+       round(avg(passed_qc::INTEGER), 3) AS pass_rate
+FROM 'clean/qc_metrics.parquet' GROUP BY ALL ORDER BY split;
+
+SELECT patient_id FROM 'clean/qc_metrics.parquet'
+GROUP BY patient_id HAVING count(DISTINCT split) > 1;
+SQL
+~~~
+The second query must return no rows. Very different pass rates between splits are worth a sentence in the dataset card.
+
+@ex
+**In the terminal:** before you publish, create a checksum manifest so anyone can verify they have exactly your files. Then simulate a corrupted download and show that verification catches it.
+@hint
+§sha256sum files > SHA256SUMS§ writes the manifest; §sha256sum -c SHA256SUMS§ checks it (on macOS: §shasum -a 256§). Work on a copy when you simulate corruption.
+@sol
+~~~bash
+cd release/
+sha256sum *.parquet README.md > SHA256SUMS
+sha256sum -c SHA256SUMS                 # every line: OK
+
+cp -r ../release /tmp/check && cd /tmp/check
+echo "x" >> qc_metrics.parquet           # damage one file
+sha256sum -c SHA256SUMS                 # qc_metrics.parquet: FAILED
+~~~
+Publish §SHA256SUMS§ next to the data and mention it in the card. Zenodo and the Hugging Face Hub also show checksums, but a manifest travels with the files.
+
 @project
 Pick a public dataset in your field (for example a GEO series' metadata plus a processed matrix). Write §clean.py§, produce a Parquet file with a saved, group-aware split column, and write a full dataset card (summary, fields table, collection, processing, intended uses, limitations, personal information, license, citation). Publish it on Zenodo or the Hugging Face Hub if the license allows; otherwise keep it in a private repository.
 
@@ -124,6 +157,9 @@ Pick a public dataset in your field (for example a GEO series' metadata plus a p
 @res docs | GO FAIR: FAIR principles | https://www.go-fair.org/fair-principles/ | The 15 sub-principles explained.
 @res docs | Creative Commons licenses | https://creativecommons.org/licenses/ | What each license allows.
 @res docs | scikit-learn: cross-validation and group splits | https://scikit-learn.org/stable/modules/cross_validation.html | Group, stratified and time-series splitters.
+@res paper | The FAIR Guiding Principles (Wilkinson et al., 2016) | https://www.nature.com/articles/sdata201618 | The original open-access paper defining FAIR.
+@res course | Hugging Face LLM course: the Datasets library | https://huggingface.co/learn/llm-course/chapter5/1 | Free chapter on loading, cleaning and sharing datasets.
+@res video | Hugging Face on YouTube | https://www.youtube.com/@HuggingFace | Official tutorials, including Hub and Datasets walkthroughs.
 
 @check I can list what makes a dataset AI-ready beyond clean values
 @check I wrote a dataset card with uses, limitations and personal-information sections
@@ -131,6 +167,7 @@ Pick a public dataset in your field (for example a GEO series' metadata plus a p
 @check I check the license and consent of every source I use
 @check All my cleaning is in a script, never by hand
 @check I split data by group or time when rows are related
+@check I check splits and publish checksums from the terminal
 `,
 
 intermediate: String.raw`
@@ -279,6 +316,32 @@ with open("chunks.jsonl", "w", encoding="utf-8") as out:
                 out.write(json.dumps(rec, ensure_ascii=False) + "\n")
 ~~~
 
+@ex
+**In the terminal:** get to know §chunks.jsonl§ with §jq§: how many records, how many chunks per source (top 10), which IDs are duplicated, and which chunks are shorter than 50 characters?
+@hint
+§jq -r '.field'§ prints one raw value per record; combine with §sort§, §uniq -c§ and §uniq -d§. §select(...)§ keeps only matching records; §-c§ prints them compactly.
+@sol
+~~~bash
+wc -l chunks.jsonl
+jq -r '.source' chunks.jsonl | sort | uniq -c | sort -nr | head
+jq -r '.id' chunks.jsonl | sort | uniq -d                  # should print nothing
+jq -c 'select((.text | length) < 50) | {id, text}' chunks.jsonl | head
+~~~
+These four commands catch most broken exports in seconds, before any Python code runs.
+
+@ex
+**In the terminal:** classify every line of §chunks.jsonl§ as valid, invalid JSON or missing a required field (§id§, §text§), and count exact duplicate texts after normalising case and whitespace.
+@hint
+§jq -R§ reads each line as a raw string; §try (fromjson ...) catch "..."§ handles broken lines. §gsub("\\s+"; " ")§ and §ascii_downcase§ normalise text so each record prints on one line.
+@sol
+~~~bash
+jq -R -r 'try (fromjson | if has("id") and has("text") then "ok" else "missing-field" end)
+          catch "invalid-json"' chunks.jsonl | sort | uniq -c
+
+jq -r '.text | gsub("\\s+"; " ") | ascii_downcase' chunks.jsonl | sort | uniq -d | wc -l
+~~~
+The first command should print only an §ok§ count. The second gives the number of texts that occur more than once: remove those before you split or embed.
+
 @project
 Build a document dataset for a future assistant: collect 50–200 documents you are allowed to use (protocols, SOPs, open-access papers, documentation). Parse, clean, deduplicate (exact and MinHash), mask PII, chunk with metadata, validate with Pydantic, and write §chunks.jsonl§. Also write 30 question–answer pairs as §eval.jsonl§ with the chunk IDs that contain each answer. Add a dataset card with counts at each step.
 
@@ -288,6 +351,8 @@ Build a document dataset for a future assistant: collect 50–200 documents you 
 @res docs | JSON Lines format | https://jsonlines.org/ | The one-object-per-line convention.
 @res docs | Pydantic | https://docs.pydantic.dev/latest/ | Schema validation for records.
 @res paper | Deduplicating Training Data Makes Language Models Better (Lee et al.) | https://arxiv.org/abs/2107.06499 | Evidence for why deduplication matters.
+@res blog | Chunking strategies for LLM applications (Pinecone) | https://www.pinecone.io/learn/chunking-strategies/ | Fixed, structural and semantic chunking compared.
+@res tool | jq manual | https://jqlang.org/manual/ | Filters, select, regular expressions and error handling for JSON in the terminal.
 
 @check I remove exact duplicates with hashing and near-duplicates with MinHash
 @check I deduplicate before splitting
@@ -295,6 +360,7 @@ Build a document dataset for a future assistant: collect 50–200 documents you 
 @check I review automatic PII detection results by hand
 @check I parse documents and chunk them by structure with metadata and stable IDs
 @check I write and read JSON Lines and validate every record
+@check I inspect and validate JSONL files with jq in the terminal
 `,
 
 advanced: String.raw`
@@ -397,6 +463,37 @@ Cheap checks first, expensive ones last.
 @sol
 (1) Schema and length checks. (2) Exact and near-duplicate removal, including against the evaluation set. (3) Answer supported by the source chunk: a grader model or string overlap with the chunk. (4) Question answerable without the chunk? If yes, it does not test retrieval; tag it. (5) Human review of a random 100; estimate the error rate and report it in the card.
 
+@ex
+**In the terminal:** your DVC chunk stage reads §chunk.size§ and §chunk.overlap§ from §params.yaml§. Change the chunk size from 1200 to 800, see what DVC would re-run, rebuild, compare with the tagged version 1 and release it as version 2.
+@hint
+Declare parameters with §dvc stage add -p chunk.size,chunk.overlap ...§. §dvc status§ shows outdated stages; §dvc params diff§ and §dvc diff§ compare with any Git revision.
+@sol
+~~~bash
+# edit params.yaml: chunk: {size: 800, overlap: 150}
+dvc status                    # "chunk" is changed because a parameter changed; "clean" is not
+dvc repro                     # re-runs only the chunk stage
+dvc params diff data-v1
+dvc diff data-v1              # which data files changed
+git add params.yaml dvc.lock
+git commit -m "chunks v2: size 800" && git tag data-v2
+dvc push
+~~~
+Anyone can now get either version with §git checkout data-v1 && dvc pull§ (or §data-v2§).
+
+@ex
+**In the terminal:** publish your §release/§ folder as a private dataset on the Hugging Face Hub, then download it again at a fixed revision into a new folder and prove the files are identical.
+@hint
+The §hf§ command (from §huggingface_hub§; older versions call it §huggingface-cli§) has §auth login§, §upload§ and §download§, each with §--repo-type dataset§. Compare files with your §SHA256SUMS§ manifest.
+@sol
+~~~bash
+pip install -U huggingface_hub
+hf auth login                                          # paste a token with write access
+hf upload your-name/lab-qa ./release . --repo-type dataset --private
+hf download your-name/lab-qa --repo-type dataset --revision main --local-dir /tmp/lab-qa
+cd /tmp/lab-qa && sha256sum -c SHA256SUMS
+~~~
+For a citable version, use the commit hash shown on the dataset page as §--revision§ instead of §main§, and write it in your paper or report.
+
 @project
 Turn your intermediate document dataset into a versioned, published asset: a DVC (or Hugging Face) pipeline from raw files to §chunks.jsonl§ and §eval.jsonl§, embeddings stored with model metadata, a quality report (duplicates, length distribution, PII audit, 100-item human review), an optional synthetic training set clearly labelled, and a dataset card with provenance and Croissant metadata if you publish on the Hub. Make §dvc repro§ (or one script) rebuild everything from raw.
 
@@ -406,6 +503,8 @@ Turn your intermediate document dataset into a versioned, published asset: a DVC
 @res tool | MTEB leaderboard | https://huggingface.co/spaces/mteb/leaderboard | Compare embedding models by task and language.
 @res docs | Croissant metadata format | https://github.com/mlcommons/croissant | ML dataset metadata standard from MLCommons.
 @res docs | cleanlab | https://docs.cleanlab.ai/ | Finds likely label errors and outliers.
+@res book | Designing Machine Learning Systems (Chip Huyen) | https://huyenchip.com/books/ | Chapter 4 on training data: sampling, labelling and class imbalance.
+@res blog | FineWeb: decanting the web for the finest text data (Hugging Face) | https://huggingface.co/spaces/HuggingFaceFW/blogpost-fineweb-v1 | How a large dataset was filtered and deduplicated, with ablations.
 
 @check I create embeddings, compute cosine similarity and store model metadata with vectors
 @check I version data with DVC or the Hugging Face Hub and can restore an old version
@@ -413,6 +512,7 @@ Turn your intermediate document dataset into a versioned, published asset: a DVC
 @check I report quality metrics and a human review for each release
 @check I generate synthetic data only with grounding, filtering and clear labelling
 @check I record provenance: sources, licenses, code version and parameters
+@check I release and restore dataset versions from the terminal with DVC or the hf CLI
 `
 }
 });

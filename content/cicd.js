@@ -102,6 +102,35 @@ on:
 ~~~
 Weekly runs catch breakage caused by new versions of dependencies even when you did not change anything.
 
+@ex
+Do the whole loop from the terminal: check the workflow file for mistakes, commit and push it, then follow the run until it finishes and print the log of anything that failed.
+@hint
+actionlint checks workflow files locally. The GitHub CLI (§gh§, log in once with §gh auth login§) has §gh run list§, §gh run watch§ and §gh run view --log-failed§.
+@sol
+~~~bash
+actionlint                                   # silent means no problems found
+git add .github/workflows/tests.yml
+git commit -m "Add tests workflow"
+git push
+gh run list --limit 3
+gh run watch                                 # pick the run; live progress
+gh run view --log-failed                     # only the failing steps' logs
+~~~
+
+@ex
+CI fails but everything works on your laptop. Recreate the CI conditions in the terminal: a brand-new environment installed only from the project's declared dependencies, then the same commands the workflow runs.
+@hint
+A fresh venv in a temporary folder has nothing your laptop's environment has collected over time.
+@sol
+~~~bash
+python -m venv /tmp/ci-venv
+source /tmp/ci-venv/bin/activate
+pip install -e ".[dev]"
+ruff check . && pytest -v
+deactivate && rm -rf /tmp/ci-venv
+~~~
+Also run §git status --ignored§: a file that exists on your disk but is ignored or never committed is a classic cause.
+
 @project
 Add a tests workflow to your seqtools repository: lint with ruff, run pytest, trigger on push to main and on pull requests. Open a pull request with a deliberately failing test, look at the red check and the log, then fix it in the same PR. Add the status badge to the README.
 
@@ -110,6 +139,9 @@ Add a tests workflow to your seqtools repository: lint with ruff, run pytest, tr
 @res docs | Building and testing Python | https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-python | Official Python example.
 @res course | GitHub Skills: Hello GitHub Actions | https://github.com/skills/hello-github-actions | Interactive course inside a real repository.
 @res tool | actionlint | https://github.com/rhysd/actionlint | Finds mistakes in workflow files before you push.
+@res docs | GitHub CLI manual: gh run | https://cli.github.com/manual/gh_run | List, watch, rerun and download workflow runs from the terminal.
+@res book | The Turing Way: continuous integration | https://book.the-turing-way.org/reproducible-research/ci | Why CI matters for research code, with examples.
+@res blog | Simon Willison's TILs on GitHub Actions | https://til.simonwillison.net/github-actions | Dozens of short, practical notes from real projects.
 
 @check I explain CI and why checks run on pull requests
 @check I read a workflow file and name its triggers, jobs and steps
@@ -117,6 +149,8 @@ Add a tests workflow to your seqtools repository: lint with ruff, run pytest, tr
 @check I debug a failing job from its log and reproduce it locally
 @check I use workflow_dispatch and schedule triggers
 @check My README shows a CI status badge
+@check I check workflow files with actionlint before pushing
+@check I follow and inspect runs from the terminal with §gh run§
 `,
 
 intermediate: String.raw`
@@ -260,6 +294,32 @@ Create the secret in Settings → Secrets and variables → Actions (e.g. §API_
 ~~~
 The script reads §os.environ["API_KEY"]§. Nothing secret appears in the repository.
 
+@ex
+Without opening the browser: store an API key as a repository secret, start a §workflow_dispatch§ run of §report.yml§ on §main§, wait for it, and download its §qc-report§ artifact.
+@hint
+§gh secret set NAME§ asks for the value without echoing it. §gh workflow run§ starts a run; §gh run download§ fetches artifacts.
+@sol
+~~~bash
+gh secret set NCBI_API_KEY             # paste the value when prompted
+gh workflow run report.yml --ref main
+gh run watch                           # choose the new run
+gh run download -n qc-report           # downloads into the current folder
+ls qc-report* report.html 2>/dev/null
+~~~
+If a job failed for a temporary reason (network), §gh run rerun RUN_ID --failed§ repeats only the failed jobs.
+
+@ex
+Pushing just to test a workflow change is slow. Run the §test§ job on your own machine with act, as if a pull request had been opened.
+@hint
+act (nektos/act) runs workflows locally in Docker containers. Give it the event name and §-j§ with the job id.
+@sol
+~~~bash
+act -l                         # list jobs it found
+act pull_request -j test       # run the test job for a PR event
+act pull_request -j test -s API_KEY="$API_KEY"   # pass a secret
+~~~
+act's images differ from GitHub's runners (fewer preinstalled tools), so a green local run is a quick check, not a guarantee.
+
 @project
 Extend seqtools CI: a matrix over two operating systems and three Python versions, uv with caching and §--locked§, a separate job that builds an HTML or Markdown QC report and uploads it as an artifact, §permissions: contents: read§ and §concurrency§ cancellation. If you have a Nextflow pipeline, add a job that runs it on a tiny test profile.
 
@@ -268,6 +328,9 @@ Extend seqtools CI: a matrix over two operating systems and three Python version
 @res docs | Using secrets in GitHub Actions | https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions | Creating and using secrets.
 @res docs | uv: using uv in GitHub Actions | https://docs.astral.sh/uv/guides/integration/github/ | Official setup-uv examples.
 @res docs | setup-micromamba | https://github.com/mamba-org/setup-micromamba | Conda environments in CI.
+@res tool | act | https://github.com/nektos/act | Run GitHub Actions workflows locally in Docker.
+@res blog | Python in GitHub Actions (Hynek Schlawack) | https://hynek.me/articles/python-github-actions/ | A maintainer's opinionated setup for Python CI.
+@res docs | GitHub CLI manual | https://cli.github.com/manual/ | Every §gh§ command: secrets, workflows, runs, releases.
 
 @check I write matrix builds and read which combination failed
 @check I cache dependencies and know what the cache key depends on
@@ -275,6 +338,8 @@ Extend seqtools CI: a matrix over two operating systems and three Python version
 @check I store keys as secrets and set least-privilege permissions
 @check I avoid duplicate runs with sensible triggers and concurrency
 @check I run a small pipeline or integration test in CI
+@check I set secrets, start workflows and download artifacts with §gh§
+@check I try workflow changes locally with act before pushing
 `,
 
 advanced: String.raw`
@@ -436,6 +501,40 @@ Move it to one repository as a reusable workflow with inputs and tag it.
 @sol
 Create §.github/workflows/python-ci.yml§ with §on: workflow_call§ and inputs (Python version, extra install args) in a shared repository; tag it §v1§. Each repository's workflow becomes a 6-line caller with §uses: org/repo/.github/workflows/python-ci.yml@v1§. Updates happen in one place; callers move to §v2§ when ready.
 
+@ex
+Pin §actions/checkout@v4§ in your workflows to a full commit SHA, using only the terminal to look the SHA up, then scan the workflows for other security problems.
+@hint
+§git ls-remote§ lists the refs of any remote repository without cloning it. For annotated tags the line ending in §^{}§ is the commit. zizmor audits workflow files.
+@sol
+~~~bash
+git ls-remote --tags https://github.com/actions/checkout 'v4*' | tail -4
+# <sha>  refs/tags/v4.2.2
+# <sha>  refs/tags/v4.2.2^{}   <- use this one if present (the commit)
+~~~
+~~~yaml
+- uses: actions/checkout@<40-character-sha>   # v4.2.2
+~~~
+~~~bash
+uvx zizmor .github/workflows/
+~~~
+Keep the version in a comment so humans and Dependabot know what the SHA means.
+
+@ex
+Make a release entirely from the terminal: bump the version in §pyproject.toml§, commit, create an annotated tag, push it so the release workflow runs, and create a GitHub Release with generated notes.
+@hint
+Annotated tags use §git tag -a§. Tags are not pushed by a plain §git push§. §gh release create§ can write notes from merged pull requests.
+@sol
+~~~bash
+sed -i 's/^version = "0.2.0"/version = "0.3.0"/' pyproject.toml
+git commit -am "Release 0.3.0"
+git tag -a v0.3.0 -m "seqtools 0.3.0"
+git push origin main
+git push origin v0.3.0             # triggers on: push: tags: ["v*"]
+gh run watch
+gh release create v0.3.0 --generate-notes
+~~~
+On macOS, §sed -i§ needs an empty suffix: §sed -i '' 's/.../.../' pyproject.toml§.
+
 @project
 Build a complete release pipeline for seqtools: tests on PRs; on a version tag, build and publish to TestPyPI or PyPI with trusted publishing, build and push a container image to GHCR, create a GitHub Release with notes, and deploy MkDocs documentation to GitHub Pages. Pin all third-party actions to commit SHAs, set least-privilege permissions per job, and enable Dependabot for actions and Python dependencies.
 
@@ -445,6 +544,8 @@ Build a complete release pipeline for seqtools: tests on PRs; on a version tag, 
 @res docs | Docker: GitHub Actions | https://docs.docker.com/build/ci/github-actions/ | Build and push images, caching, multi-platform.
 @res docs | GitHub Pages with Actions | https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages | Deploy a site from a workflow.
 @res tool | zizmor | https://github.com/zizmorcore/zizmor | Static analysis that finds security problems in workflows.
+@res blog | Preventing pwn requests (GitHub Security Lab) | https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/ | How pull_request_target gets abused, with fixes.
+@res docs | Semantic Versioning 2.0.0 | https://semver.org/ | What MAJOR.MINOR.PATCH promise to your users.
 
 @check I publish a package from a tag with trusted publishing
 @check I build and push a container image from CI
@@ -453,6 +554,8 @@ Build a complete release pipeline for seqtools: tests on PRs; on a version tag, 
 @check I never interpolate untrusted input directly into run scripts
 @check Dependabot keeps my actions and dependencies updated
 @check Docs deploy automatically to GitHub Pages
+@check I look up action SHAs and audit workflows from the terminal
+@check I tag and publish a release from the terminal with git and gh
 `
 }
 });

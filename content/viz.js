@@ -106,6 +106,51 @@ Look at the table at the top of the lesson.
 @sol
 (a) a sorted horizontal bar chart (counts, labels readable); (b) a heatmap of scaled values (z-scores per gene), clustered; (c) a line chart, maybe with a 7-day rolling mean.
 
+@ex
+**Terminal first.** Write §plot_mass.py§ that you run as §python plot_mass.py penguins.csv mass.png --species Gentoo§: it draws a histogram of body mass (all species if §--species§ is not given) and saves it. Run it from the terminal and confirm the file was written.
+@hint
+§argparse§ with two positional arguments and an optional §--species§. On a server with no screen, matplotlib picks a non-interactive backend automatically; you can force it with §MPLBACKEND=Agg§. §file mass.png§ prints the image size.
+@sol
+~~~python
+import argparse
+import matplotlib.pyplot as plt
+import pandas as pd
+
+p = argparse.ArgumentParser()
+p.add_argument("csv")
+p.add_argument("out")
+p.add_argument("--species")
+a = p.parse_args()
+
+df = pd.read_csv(a.csv).dropna(subset=["body_mass_g"])
+if a.species:
+    df = df[df["species"] == a.species]
+fig, ax = plt.subplots(figsize=(5, 3.5))
+ax.hist(df["body_mass_g"], bins=20, color="0.4")
+ax.set_xlabel("Body mass (g)")
+ax.set_ylabel("Number of penguins")
+ax.set_title(a.species or "All species")
+fig.tight_layout()
+fig.savefig(a.out, dpi=300)
+~~~
+~~~bash
+python plot_mass.py penguins.csv mass_gentoo.png --species Gentoo
+file mass_gentoo.png          # e.g. PNG image data, 1500 x 1050
+~~~
+
+@ex
+**Terminal first, harder.** Without typing species names by hand, produce one histogram per species with your script in a single shell command, then list the files with their sizes.
+@hint
+Get the unique values of column 1 with §tail -n +2 penguins.csv | cut -d, -f1 | sort -u§, and feed them to a §while read -r sp§ loop.
+@sol
+~~~bash
+tail -n +2 penguins.csv | cut -d, -f1 | sort -u | while read -r sp; do
+  python plot_mass.py penguins.csv "mass_$sp.png" --species "$sp"
+done
+ls -lh mass_*.png
+~~~
+§cut -d,§ is safe here because the species names contain no commas. If the script gets slow, remember that each loop iteration starts Python and imports matplotlib again; for hundreds of plots, loop inside Python instead.
+
 @project
 With the Palmer Penguins data, produce a four-panel figure (2 × 2) for a short report: distribution of body mass by species, bill length vs depth coloured by species, counts per island and species, and flipper length by sex. Use one consistent colour per species across all panels, label every axis with units, add panel letters (A–D) with §ax.text§, and export both PNG and PDF.
 
@@ -114,6 +159,9 @@ With the Palmer Penguins data, produce a four-panel figure (2 × 2) for a short 
 @res book | Fundamentals of Data Visualization (Claus Wilke) | https://clauswilke.com/dataviz/ | Free; the best guide to choosing and designing charts.
 @res course | Plotting (Software Carpentry, Python novice) | https://swcarpentry.github.io/python-novice-gapminder/09-plotting.html | Short hands-on matplotlib lesson with exercises.
 @res practice | From Data to Viz | https://www.data-to-viz.com/ | Decision tree from data type to chart, with Python code.
+@res video | Corey Schafer: Matplotlib tutorials | https://www.youtube.com/playlist?list=PL-osiE80TeTvipOqomVEeZ1HRrcEvtZB_ | Video series covering line, bar, histogram, scatter and subplot basics.
+@res blog | Effectively using Matplotlib (Practical Business Python) | https://pbpython.com/effective-matplotlib.html | Why the fig/ax style matters, with a worked example.
+@res book | Storytelling with Data (Cole Nussbaumer Knaflic) | https://www.storytellingwithdata.com/books | Paid book on decluttering charts and focusing attention; the blog on the same site is free.
 
 @check I choose a chart type from the question, not habit
 @check I use §fig, ax = plt.subplots()§ instead of the §plt.§ state machine
@@ -121,6 +169,8 @@ With the Palmer Penguins data, produce a four-panel figure (2 × 2) for a short 
 @check Every figure I save has axis labels with units
 @check I show individual points when groups are small
 @check I save figures at final size as PNG and as vector files
+@check I make figures from a script with arguments, run from the terminal
+@check I generate one figure per group with a shell loop
 `,
 
 intermediate: String.raw`
@@ -236,6 +286,31 @@ fig = px.scatter(res, x="log2FoldChange", y="neglog10p", hover_name="symbol",
 fig.write_html("volcano.html", include_plotlyjs=True)
 ~~~
 
+@ex
+**Terminal first.** A folder §results/§ holds files like §treated_vs_control_results.csv§. You have §volcano.py§, which takes one results file and writes a PNG next to it. Make all volcano plots with one command, running four at a time.
+@hint
+§find results -name '*_results.csv'§ lists the inputs; §xargs -n 1 -P 4§ runs the script once per file, four in parallel.
+@sol
+~~~bash
+find results -name '*_results.csv' -print0 | xargs -0 -n 1 -P 4 python volcano.py
+ls results/*.png
+~~~
+§-print0§ and §-0§ separate names with a null character, so paths with spaces are safe. Inside §volcano.py§, derive the output name from the input, e.g. §Path(sys.argv[1]).with_suffix(".png")§.
+
+@ex
+**Terminal first, harder.** Before sending figures to a journal, check from the terminal that every PNG in §figures/§ is saved at 300 dpi and that none is larger than 2 MB.
+@hint
+§find figures -name '*.png' -size +2M§ lists large files. For resolution, ImageMagick's §identify -format "%f %x %y\n"§ prints it, or use a one-line Python call with Pillow (§Image.open(p).info.get("dpi")§).
+@sol
+~~~bash
+find figures -name '*.png' -size +2M            # should print nothing
+identify -units PixelsPerInch -format "%f %x %y\n" figures/*.png
+# without ImageMagick:
+python -c 'import sys; from PIL import Image
+for p in sys.argv[1:]: print(p, Image.open(p).info.get("dpi"))' figures/*.png
+~~~
+matplotlib stores the dpi you pass to §savefig§ in the PNG, so values like §(299.9994, 299.9994)§ are fine (rounding of the stored unit). A file without a dpi entry was probably made another way and should be regenerated.
+
 @project
 Take the §airway§ RNA-seq results (or any published DESeq2 / limma results table from GEO supplementary files). Make a project style module §plotstyle.py§ with rcParams and a colour dictionary; then produce a volcano plot with the top 10 genes labelled, a clustered heatmap of the 50 most significant genes (z-scored), a PCA plot of samples coloured by condition, and an interactive HTML version of the volcano. Check all figures with a colour-blindness simulator.
 
@@ -245,6 +320,8 @@ Take the §airway§ RNA-seq results (or any published DESeq2 / limma results tab
 @res docs | Plotly Express in Python | https://plotly.com/python/plotly-express/ | Interactive charts in one call; export to HTML.
 @res article | Points of view: Color blindness (Bang Wong, Nature Methods 2011) | https://www.nature.com/articles/nmeth.1618 | The source of the widely used colour-blind-safe palette.
 @res tool | Coblis colour-blindness simulator | https://www.color-blindness.com/coblis-color-blindness-simulator/ | Upload a figure and check it.
+@res video | A Better Default Colormap for Matplotlib (SciPy 2015) | https://www.youtube.com/watch?v=xAoljeRJ3lU | The talk that introduced viridis and explains perceptual colour maps.
+@res blog | Datawrapper: Colors for data vis | https://blog.datawrapper.de/colors/ | Practical guide to choosing and combining colours in charts.
 
 @check I choose qualitative, sequential or diverging colour by data type
 @check I centre diverging scales at the meaningful value
@@ -253,6 +330,8 @@ Take the §airway§ RNA-seq results (or any published DESeq2 / limma results tab
 @check I draw a correctly labelled volcano plot
 @check I export an interactive plotly chart as HTML
 @check My project figures share one style and colour mapping
+@check I batch-produce figures with find and xargs
+@check I check size and resolution of figure files from the terminal
 `,
 
 advanced: String.raw`
@@ -356,6 +435,43 @@ fig.savefig("umap.pdf", dpi=300)
 ~~~
 The dpi now applies to the rasterised layer only; axes, labels and legends stay vector.
 
+@ex
+**Terminal first.** Write a §Makefile§ so that §make figures§ rebuilds §figures/fig1.pdf§ only when §scripts/fig1.py§ or §results/de.csv§ changed. Show how you check that it works.
+@hint
+A rule is §target: prerequisites§ followed by a recipe line that **starts with a tab**. §touch§ updates a file's timestamp, which make uses to decide what is out of date.
+@sol
+~~~text
+figures: figures/fig1.pdf
+
+figures/fig1.pdf: scripts/fig1.py results/de.csv
+	mkdir -p figures
+	python scripts/fig1.py results/de.csv $@
+
+.PHONY: figures
+~~~
+~~~bash
+make figures          # builds fig1.pdf
+make figures          # "Nothing to be done": everything is up to date
+touch results/de.csv
+make figures          # rebuilds, because the data is newer than the figure
+~~~
+§$@§ is make's name for the target file. The recipe lines must be indented with a real tab character, not spaces.
+
+@ex
+**Terminal first, harder.** A journal's production team says the fonts in your PDF are not embedded as editable text. Check this from the terminal, fix it, and verify the fix.
+@hint
+§pdffonts file.pdf§ (from poppler-utils) lists the fonts in a PDF with their type. matplotlib's default §pdf.fonttype§ is 3, which produces "Type 3" fonts.
+@sol
+~~~bash
+pdffonts figure1.pdf     # type column shows "Type 3": glyphs drawn as small programs
+~~~
+Set §mpl.rcParams["pdf.fonttype"] = 42§ at the top of the figure script and re-run it:
+~~~bash
+python scripts/fig1.py results/de.csv figure1.pdf
+pdffonts figure1.pdf     # now "TrueType" (or "CID TrueType"), with "emb" = yes
+~~~
+Put the rcParams line in your shared §plotstyle.py§ so every figure in the project is fixed at once.
+
 @project
 Recreate a main figure from a published open-access paper in your field using its source data (many Nature and eLife papers provide it), at the journal's exact dimensions, as one script. Then write a short note on one design change you would make (colour, uncertainty display, ordering) and produce that improved version alongside the original.
 
@@ -365,6 +481,8 @@ Recreate a main figure from a published open-access paper in your field using it
 @res article | Ten Simple Rules for Better Figures (Rougier et al., PLoS Comput Biol 2014) | https://doi.org/10.1371/journal.pcbi.1003833 | Short, widely cited and practical.
 @res docs | datashader | https://datashader.org/ | Accurate rendering of very large datasets.
 @res article | Error bars in experimental biology (Cumming et al., J Cell Biol 2007) | https://pmc.ncbi.nlm.nih.gov/articles/PMC2064100/ | What SD, SEM and CI bars do and do not tell you.
+@res blog | Friends Don't Let Friends Make Bad Graphs (Chenxin Li) | https://github.com/cxli233/FriendsDontLetFriends | Illustrated list of common bad plots in biology papers, with better alternatives.
+@res book | The Visual Display of Quantitative Information (Edward Tufte) | https://www.edwardtufte.com/book/the-visual-display-of-quantitative-information/ | Classic book on data-ink, small multiples and graphical integrity.
 
 @check I build figures to exact journal dimensions with §subplot_mosaic§
 @check My PDFs and SVGs keep text editable
@@ -372,6 +490,8 @@ Recreate a main figure from a published open-access paper in your field using it
 @check I handle large point clouds with rasterising, hexbin or datashader
 @check I annotate specific points without overlaps
 @check Each figure is produced by a script from saved results, with source data
+@check I rebuild figures with make only when inputs change
+@check I check fonts in a PDF from the terminal before submitting
 `
 }
 });
